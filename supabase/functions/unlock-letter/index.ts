@@ -4,19 +4,16 @@
 //   fetches private site_content, creates Signed URL for private audio, issues HMAC unlockToken.
 // - ADMIN_ACCESS_CODE (admin navigation) -> returns { ok: true, mode: 'admin' }.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://thanh-hung05.github.io',
-  'http://localhost:3000',
-  'http://localhost:5173',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:5500'
-]);
+function isAllowedOrigin(origin: string): boolean {
+  if (origin === 'https://thanh-hung05.github.io') return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
 
 function buildCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || '';
-  const allowedOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://thanh-hung05.github.io';
+  const allowedOrigin = isAllowedOrigin(origin) ? origin : 'https://thanh-hung05.github.io';
   return {
     'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -55,7 +52,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 async function sha256Hex(input: string): Promise<string> {
   const data = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest('SHA-256', data);
+  const digest = await crypto.subtle.digest('SHA-256', data.buffer as ArrayBuffer);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
@@ -69,15 +66,18 @@ function toBase64Url(bytes: Uint8Array): string {
 
 async function signUnlockToken(payload: Record<string, unknown>, secret: string): Promise<string> {
   const enc = new TextEncoder();
-  const payloadB64 = toBase64Url(enc.encode(JSON.stringify(payload)));
+  const payloadBytes = enc.encode(JSON.stringify(payload));
+  const payloadB64 = toBase64Url(payloadBytes);
+  const keyBytes = enc.encode(secret);
   const key = await crypto.subtle.importKey(
     'raw',
-    enc.encode(secret),
+    keyBytes.buffer as ArrayBuffer,
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign']
   );
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payloadB64));
+  const msgBytes = enc.encode(payloadB64);
+  const sig = await crypto.subtle.sign('HMAC', key, msgBytes.buffer as ArrayBuffer);
   return `${payloadB64}.${toBase64Url(new Uint8Array(sig))}`;
 }
 
@@ -104,8 +104,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const body = await req.json().catch(() => null);
-    if (!body || typeof body !== 'object') {
+    const rawBody: unknown = await req.json().catch(() => null);
+    const body = rawBody && typeof rawBody === 'object' ? (rawBody as Record<string, unknown>) : null;
+    if (!body) {
       return jsonResponse(req, { ok: false, code: 'INVALID_JSON', error: 'Dữ liệu JSON không hợp lệ.' }, 400);
     }
 
@@ -178,7 +179,7 @@ Deno.serve(async (req: Request) => {
         {
           identifier_hash: identifierHash,
           failed_attempts: shouldBlock ? 0 : nextFails,
-          first_attempt_at: attemptRow ? undefined : now.toISOString(),
+          ...(attemptRow ? {} : { first_attempt_at: now.toISOString() }),
           last_attempt_at: now.toISOString(),
           blocked_until: blockedUntil,
           expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString()
@@ -204,7 +205,6 @@ Deno.serve(async (req: Request) => {
       await supabaseAdmin.from('unlock_attempts').delete().eq('identifier_hash', identifierHash);
     }
 
-    // Mode 2: Server / Admin Access navigation only (still requires Supabase Auth + site_admins)
     if (isAdminMatch) {
       return jsonResponse(req, {
         ok: true,
@@ -212,7 +212,6 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // Mode 1: Guest / Letter Access
     const { data: content, error: contentErr } = await supabaseAdmin
       .from('site_content')
       .select(

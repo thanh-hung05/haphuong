@@ -66,19 +66,22 @@ Tài liệu này hướng dẫn từng bước từ đầu dành cho dự án **
 ---
 
 ## Bước 6: Triển khai 3 Supabase Edge Functions (`unlock-letter`, `submit-reply`, `server-health`)
-- **Màn hình cần truy cập:** Terminal trên máy tính (hoặc **Edge Functions** trong Supabase Dashboard).
-- **Thao tác cần thực hiện:** Cài Supabase CLI, đăng nhập, liên kết project và deploy đủ 3 Edge Functions:
+> **Quan trọng:** Push code lên GitHub Pages **không** tự triển khai Edge Functions lên Supabase. Bạn bắt buộc phải deploy 3 hàm này lên Supabase theo **1 trong 2 cách** dưới đây:
+
+- **Cách 1 (Khuyên dùng — Terminal bằng `npx supabase`, không cần cài global):**
   ```bash
-  npm install -g supabase
-  supabase login
-  supabase link --project-ref <MA_PROJECT_REF_CUA_BAN>
-  supabase functions deploy unlock-letter --no-verify-jwt
-  supabase functions deploy submit-reply --no-verify-jwt
-  supabase functions deploy server-health --no-verify-jwt
+  npx supabase login
+  npx supabase link --project-ref <MA_PROJECT_REF_CUA_BAN>
+  npx supabase functions deploy unlock-letter --no-verify-jwt
+  npx supabase functions deploy submit-reply --no-verify-jwt
+  npx supabase functions deploy server-health --no-verify-jwt
   ```
-- **Dữ liệu cần điền:** Thay `<MA_PROJECT_REF_CUA_BAN>` bằng chuỗi ID trong Project URL (ví dụ `abcdefghijkl`).
-- **Kết quả mong đợi:** Trong Dashboard → **Edge Functions** thấy đủ 3 hàm `unlock-letter`, `submit-reply` và `server-health` đang ở trạng thái **Active**.
-- **Cách xử lý khi gặp lỗi:** Nếu trình duyệt báo lỗi `401` khi gọi Edge Function từ GitHub Pages, kiểm tra lại rằng đã deploy kèm `--no-verify-jwt` (vì người nhận mở thiệp chưa đăng nhập Supabase Auth; việc xác minh được thực hiện bằng mật khẩu + `unlockToken`).
+- **Cách 2 (Trực tiếp trên trình duyệt — Supabase Dashboard):**
+  1. Mở **Supabase Dashboard → Edge Functions → Deploy a new function → Via Editor**.
+  2. Tạo lần lượt 3 function với đúng tên **`unlock-letter`**, **`submit-reply`**, **`server-health`**, dán đúng nội dung từ 3 file `supabase/functions/<ten-ham>/index.ts`.
+  3. Tại mục **Settings / Details** của **từng function**, **BẮT BUỘC TẮT (OFF)** tùy chọn **Verify JWT / Enforce JWT Verification** (vì người nhận mở thiệp chưa đăng nhập Supabase Auth; xác minh được thực hiện bằng mật khẩu + `unlockToken`).
+- **Kết quả mong đợi:** Trong Dashboard → **Edge Functions** thấy đủ 3 hàm `unlock-letter`, `submit-reply`, `server-health` đều đang **Active** và tắt Verify JWT.
+- **Cách xử lý khi gặp lỗi:** Nếu trình duyệt báo lỗi CORS / `HTTP 401` hoặc *"chưa được deploy hoặc chưa tắt Verify JWT"*, hãy kiểm tra lại tên 3 hàm khớp chính xác và tùy chọn **Verify JWT** đã được tắt cho cả 3 hàm.
 
 ---
 

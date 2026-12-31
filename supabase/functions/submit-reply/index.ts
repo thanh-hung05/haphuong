@@ -2,19 +2,16 @@
 // Verifies HMAC-SHA256 unlockToken, validates & sanitizes displayName & message,
 // applies cooldown rate limiting, and persists into public.guest_replies.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://thanh-hung05.github.io',
-  'http://localhost:3000',
-  'http://localhost:5173',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:5500'
-]);
+function isAllowedOrigin(origin: string): boolean {
+  if (origin === 'https://thanh-hung05.github.io') return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
 
 function buildCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || '';
-  const allowedOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://thanh-hung05.github.io';
+  const allowedOrigin = isAllowedOrigin(origin) ? origin : 'https://thanh-hung05.github.io';
   return {
     'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -48,7 +45,7 @@ function fromBase64Url(b64u: string): Uint8Array {
 
 async function sha256Hex(input: string): Promise<string> {
   const data = new TextEncoder().encode(input);
-  const digest = await crypto.subtle.digest('SHA-256', data);
+  const digest = await crypto.subtle.digest('SHA-256', data.buffer as ArrayBuffer);
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
@@ -62,16 +59,23 @@ async function verifyUnlockToken(token: string, secret: string): Promise<{ slug:
 
   try {
     const enc = new TextEncoder();
+    const keyBytes = enc.encode(secret);
     const key = await crypto.subtle.importKey(
       'raw',
-      enc.encode(secret),
+      keyBytes.buffer as ArrayBuffer,
       { name: 'HMAC', hash: 'SHA-256' },
       false,
       ['verify']
     );
 
     const sigBytes = fromBase64Url(sigB64);
-    const valid = await crypto.subtle.verify('HMAC', key, sigBytes, enc.encode(payloadB64));
+    const payloadBytes = enc.encode(payloadB64);
+    const valid = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      sigBytes.buffer as ArrayBuffer,
+      payloadBytes.buffer as ArrayBuffer
+    );
     if (!valid) return null;
 
     const parsed = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
@@ -108,8 +112,9 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const body = await req.json().catch(() => null);
-    if (!body || typeof body !== 'object') {
+    const rawBody: unknown = await req.json().catch(() => null);
+    const body = rawBody && typeof rawBody === 'object' ? (rawBody as Record<string, unknown>) : null;
+    if (!body) {
       return jsonResponse(req, { ok: false, code: 'INVALID_JSON', error: 'Dữ liệu JSON không hợp lệ.' }, 400);
     }
 

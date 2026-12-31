@@ -656,7 +656,7 @@ window.ServerControlCenter = (() => {
     }
     rows.push({ name: 'Storage', ok: storageOk, status: storageOk ? 'connected' : 'error', detail: storageDetail });
 
-    // 4. Edge Functions (server-health — chỉ gửi apikey Publishable Key, không gửi Bearer)
+    // 4. Edge Functions (kiểm tra server-health, unlock-letter, submit-reply)
     let fnOk = false;
     let fnDetail = '';
     if (apiOk) {
@@ -673,9 +673,33 @@ window.ServerControlCenter = (() => {
           if (!sr.unlock_token_secret) missingSecrets.push('UNLOCK_TOKEN_SECRET');
           if (!sr.admin_access_code) missingSecrets.push('ADMIN_ACCESS_CODE');
 
-          if (fnData.ok && missingSecrets.length === 0) {
+          // Also verify unlock-letter and submit-reply are deployed & reachable without Gateway JWT block
+          const [unlockProbe, replyProbe] = await Promise.allSettled([
+            fetch(`${cleanUrl}/functions/v1/unlock-letter`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: cleanKey },
+              body: '{}'
+            }),
+            fetch(`${cleanUrl}/functions/v1/submit-reply`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: cleanKey },
+              body: '{}'
+            })
+          ]);
+
+          const missingFns = [];
+          if (unlockProbe.status !== 'fulfilled' || unlockProbe.value.status === 404 || (unlockProbe.value.status === 401 && !(await unlockProbe.value.clone().json().catch(() => null))?.code)) {
+            missingFns.push('unlock-letter');
+          }
+          if (replyProbe.status !== 'fulfilled' || replyProbe.value.status === 404 || (replyProbe.value.status === 401 && !(await replyProbe.value.clone().json().catch(() => null))?.code)) {
+            missingFns.push('submit-reply');
+          }
+
+          if (fnData.ok && missingSecrets.length === 0 && missingFns.length === 0) {
             fnOk = true;
-            fnDetail = `Active • DB: OK • Storage: OK • Đủ 3 Secrets (RLS ${fnData.rls_enabled_tables || 4}/4).`;
+            fnDetail = `Active (3/3 Functions) • DB: OK • Storage: OK • Đủ 3 Secrets (RLS ${fnData.rls_enabled_tables || 4}/4).`;
+          } else if (missingFns.length > 0) {
+            fnDetail = `server-health Active, nhưng chưa deploy hoặc chưa tắt Verify JWT cho: ${missingFns.join(', ')}.`;
           } else if (missingSecrets.length > 0) {
             fnDetail = `Active nhưng thiếu Function Secrets: ${missingSecrets.join(', ')}.`;
           } else {
@@ -683,7 +707,7 @@ window.ServerControlCenter = (() => {
             fnDetail = diag.db_error_message || diag.storage_error_message || 'Edge Function chạy nhưng kiểm tra DB/Storage thất bại.';
           }
         } else if (res.status === 401 || res.status === 403) {
-          fnDetail = `HTTP ${res.status}: Edge Function đang bật Verify JWT. Cần deploy kèm --no-verify-jwt (hoặc kiểm tra supabase/config.toml).`;
+          fnDetail = `HTTP ${res.status}: Edge Function đang bật Verify JWT. Cần tắt Verify JWT / deploy với --no-verify-jwt.`;
         } else if (res.status === 404) {
           fnDetail = 'HTTP 404: Edge Function server-health chưa được triển khai lên Supabase.';
         } else {
@@ -693,7 +717,7 @@ window.ServerControlCenter = (() => {
         const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
         fnDetail = isOffline
           ? 'Thiết bị đang ngoại tuyến.'
-          : 'Không gọi được Edge Functions (kiểm tra đã deploy server-health chưa hoặc lỗi CORS).';
+          : 'Không gọi được Edge Functions (chưa deploy server-health/unlock-letter lên Supabase hoặc chưa tắt Verify JWT).';
       }
     } else {
       fnDetail = 'Chưa kết nối.';

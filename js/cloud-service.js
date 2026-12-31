@@ -31,6 +31,7 @@ window.CloudService = (() => {
     const cfg = window.SupabaseClientFactory.getConfig();
     const base = (cfg.SUPABASE_URL || '').replace(/\/+$/, '');
     return {
+      base,
       configured: window.SupabaseClientFactory.isConfigured(),
       key: cfg.SUPABASE_PUBLISHABLE_KEY || '',
       slug: cfg.SITE_SLUG || 'happy-new-year-2027',
@@ -39,6 +40,18 @@ window.CloudService = (() => {
       unlockUrl: `${base}/functions/v1/unlock-letter`,
       replyUrl: `${base}/functions/v1/submit-reply`
     };
+  }
+
+  async function isSupabaseReachable(ep) {
+    try {
+      const res = await fetch(`${ep.base}/auth/v1/health`, {
+        method: 'GET',
+        headers: { apikey: ep.key }
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
   }
 
   function resolveMusicConfig(content, ep) {
@@ -191,13 +204,22 @@ window.CloudService = (() => {
         return { ok: true, mode: 'admin', setupMode: true };
       }
       const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (isOffline) {
+        return {
+          ok: false,
+          code: 'OFFLINE',
+          retryable: true,
+          error: 'Thiết bị đang ngoại tuyến. Vui lòng bật kết nối mạng rồi nhấn Thử lại.'
+        };
+      }
+      const apiReachable = await isSupabaseReachable(ep);
       return {
         ok: false,
-        code: isOffline ? 'OFFLINE' : 'CORS_OR_NETWORK',
+        code: apiReachable ? 'EDGE_FUNCTION_UNAVAILABLE' : 'NETWORK_ERROR',
         retryable: true,
-        error: isOffline
-          ? 'Thiết bị đang ngoại tuyến. Vui lòng bật kết nối mạng rồi nhấn Thử lại.'
-          : 'Không thể kết nối tới Edge Function (kiểm tra đã deploy unlock-letter, CORS hoặc mạng Internet).'
+        error: apiReachable
+          ? 'Đã kết nối Supabase, nhưng Edge Function unlock-letter chưa được deploy hoặc chưa tắt Verify JWT (--no-verify-jwt).'
+          : 'Không thể kết nối tới máy chủ Supabase. Vui lòng kiểm tra mạng Internet hoặc Project URL.'
       };
     }
   }

@@ -2,19 +2,16 @@
 // Verifies Database connectivity, health_check() RPC, required tables, Storage bucket,
 // and server secrets readiness — returning ONLY non-sensitive boolean flags & safe diagnostics.
 
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
-const ALLOWED_ORIGINS = new Set([
-  'https://thanh-hung05.github.io',
-  'http://localhost:3000',
-  'http://localhost:5173',
-  'http://127.0.0.1:3000',
-  'http://127.0.0.1:5500'
-]);
+function isAllowedOrigin(origin: string): boolean {
+  if (origin === 'https://thanh-hung05.github.io') return true;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+}
 
 function buildCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || '';
-  const allowedOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://thanh-hung05.github.io';
+  const allowedOrigin = isAllowedOrigin(origin) ? origin : 'https://thanh-hung05.github.io';
   return {
     'Access-Control-Allow-Origin': allowedOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -77,10 +74,9 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false }
     });
 
-    // 1. Verify Database, tables, RLS & health_check RPC
     const { data: hc, error: hcErr } = await supabaseAdmin.rpc('health_check');
     let databaseReady = false;
-    let tables = null;
+    let tables: Record<string, boolean> | null = null;
     let rlsEnabledTables = 0;
     let dbErrorType: string | null = null;
     let dbErrorMessage: string | null = null;
@@ -90,17 +86,17 @@ Deno.serve(async (req: Request) => {
       dbErrorMessage = hcErr.code === '42501'
         ? 'Permission denied executing health_check RPC.'
         : 'health_check RPC unavailable or database query failed.';
-    } else if (hc) {
-      databaseReady = Boolean(hc.ok);
-      tables = hc.tables || null;
-      rlsEnabledTables = Number(hc.rls_enabled_tables || 0);
+    } else if (hc && typeof hc === 'object') {
+      const hcObj = hc as Record<string, unknown>;
+      databaseReady = Boolean(hcObj.ok);
+      tables = (hcObj.tables as Record<string, boolean>) || null;
+      rlsEnabledTables = Number(hcObj.rls_enabled_tables || 0);
       if (!databaseReady) {
         dbErrorType = 'schema_incomplete';
         dbErrorMessage = 'One or more required tables are missing.';
       }
     }
 
-    // 2. Verify Storage bucket new-year-media independently
     const { data: bucketData, error: bucketErr } = await supabaseAdmin.storage.getBucket('new-year-media');
     let storageReady = false;
     let storageErrorType: string | null = null;
