@@ -1,0 +1,175 @@
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS, TOUCH VS HOVER & ACCESSIBILITY
+   ========================================================================== */
+
+@media (hover: hover) and (pointer: fine) {
+  .cursor-aura {
+    display: block;
+  }
+
+  .btn-primary:hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      0 14px 34px rgba(201, 24, 74, 0.45),
+      0 0 28px rgba(255, 143, 184, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  }
+  .btn-primary:hover::before {
+    transform: translate3d(260%, 0, 0);
+  }
+
+  .btn-secondary:hover {
+    transform: translate3d(0, -2px, 0);
+    background: rgba(255, 255, 255, 0.13);
+    border-color: rgba(255, 214, 231, 0.48);
+  }
+
+  .btn-letter-mini:hover {
+    background: rgba(255, 143, 184, 0.32);
+    transform: translate3d(0, -1px, 0);
+  }
+
+  .wish-card:hover {
+    transform: translate3d(0, -6px, 0);
+    background: var(--glass-bg-hover);
+    border-color: var(--glass-border-pink);
+  }
+  .wish-card:hover::before {
+    transform: translate3d(260%, 0, 0);
+  }
+  .wish-card:hover .wish-card__icon {
+    transform: scale(1.1) rotate(-4deg);
+  }
+
+  .gift-box-btn:hover .gift-3d {
+    transform: translate3d(0, -6px, 0) scale(1.04);
+  }
+}
+
+/* Tablet Landscape Envelope Layout (768px - 1023px) */
+@media (min-width: 768px) and (max-width: 1023px) and (orientation: landscape) {
+  .envelope-scene {
+    max-width: 780px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+    align-items: center;
+    text-align: left;
+    column-gap: 2.2rem;
+  }
+  .envelope-header {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+  }
+  #btn-open-envelope {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    justify-self: start;
+  }
+  .envelope-stage {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: clamp(260px, 38vw, 360px);
+    justify-self: center;
+  }
+}
+
+/* Lighter blur on mobile/tablet GPUs */
+@media (max-width: 1023px) {
+  .wish-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+@media (max-width: 767px) {
+  .passcode-card {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+
+/* Tablet & Large Mobile 2-column grid for wishes */
+@media (max-width: 900px) {
+  .wishes-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .wish-card,
+  .wish-card:nth-child(4),
+  .wish-card:nth-child(5) {
+    grid-column: span 1;
+  }
+  .wish-card:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Standard & Small Mobile 1-column layout */
+@media (max-width: 599px) {
+  .wishes-grid {
+    grid-template-columns: 1fr;
+  }
+  .wish-card,
+  .wish-card:nth-child(4),
+  .wish-card:nth-child(5) {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 400px) {
+  .music-volume-range {
+    width: 72px;
+  }
+}
+
+/* Extra-Small Mobile (320px - 359px) */
+@media (max-width: 359px) {
+  .envelope-stage {
+    width: 236px;
+  }
+  .passcode-card {
+    padding: 1.15rem 1rem;
+  }
+  .music-player {
+    width: calc(100vw - 76px - var(--safe-left) - var(--safe-right));
+    padding: 0.55rem 0.65rem;
+  }
+  .music-volume-range {
+    width: 62px;
+  }
+}
+
+/* Large Desktop (1600px+) */
+@media (min-width: 1600px) {
+  .story-section {
+    max-width: 1120px;
+  }
+  .letter-card-wrap {
+    max-width: 880px;
+  }
+  .envelope-stage {
+    width: 500px;
+  }
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .cursor-aura,
+  .nebula-layer {
+    display: none !important;
+  }
+  .reveal-on-scroll,
+  .wish-card,
+  .letter-line {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -1,0 +1,102 @@
+/* ==========================================================================
+   MOTION DESIGN KEYFRAMES — COMPOSITOR-FIRST (TRANSFORM & OPACITY)
+   ========================================================================== */
+
+@keyframes cosmosFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes spinLoader {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes driftOrb1 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(5vw, 4vh, 0) scale(1.1); }
+}
+
+@keyframes driftOrb2 {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-5vw, -5vh, 0) scale(1.07); }
+}
+
+@keyframes driftOrb3 {
+  0% { transform: translate3d(-50%, -50%, 0) scale(0.95); }
+  100% { transform: translate3d(-46%, -54%, 0) scale(1.12); }
+}
+
+@keyframes envelopeEntrance {
+  0% { opacity: 0; transform: scale(0.92) translate3d(0, 18px, 0); }
+  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+
+@keyframes pulseAuraOpacity {
+  0%, 100% { opacity: 0.65; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+@keyframes floatGentle {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+
+@keyframes envelopeShineSweep {
+  0% { transform: translate3d(-160%, 0, 0); }
+  100% { transform: translate3d(280%, 0, 0); }
+}
+
+@keyframes sealAppear {
+  0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.5); }
+  100% { opacity: 1; transform: translate3d(-50%, -50%, 0) scale(1); }
+}
+
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.14); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.1); }
+  70% { transform: scale(1); }
+}
+
+@keyframes shakeInput {
+  10%, 90% { transform: translate3d(-3px, 0, 0); }
+  20%, 80% { transform: translate3d(5px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+  40%, 60% { transform: translate3d(6px, 0, 0); }
+}
+
+.is-shaking {
+  animation: shakeInput 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes heartBloom {
+  0% { transform: scale(0.2); opacity: 0; }
+  55% { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes blurReveal {
+  0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes scaleReveal {
+  0% { opacity: 0; transform: scale(0.84) translate3d(0, 10px, 0); }
+  100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+}
+
+@keyframes fadeUp {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes fadeDown {
+  0% { opacity: 0; transform: translate3d(0, -14px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes noteSway {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg); }
+  50% { transform: translate3d(0, -2px, 0) rotate(8deg); }
+}

@@ -1,0 +1,237 @@
+// Supabase Edge Function: unlock-letter
+// Verifies passcode server-side against Deno.env.get("SITE_PASSWORD"),
+// enforces rate limiting via public.unlock_attempts, fetches private site_content,
+// issues a short-lived HMAC-SHA256 unlockToken, and creates a Signed URL for private audio.
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+
+const MAX_FAILED_ATTEMPTS = 5;
+const BLOCK_MINUTES = 5;
+const TOKEN_TTL_SECONDS = 60 * 60 * 4; // 4 hours
+const SIGNED_AUDIO_TTL_SECONDS = 60 * 60 * 2; // 2 hours
+
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' }
+  });
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  const len = Math.max(ab.length, bb.length);
+  let diff = ab.length ^ bb.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (ab[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const data = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function signUnlockToken(payload: Record<string, unknown>, secret: string): Promise<string> {
+  const enc = new TextEncoder();
+  const payloadB64 = toBase64Url(enc.encode(JSON.stringify(payload)));
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payloadB64));
+  return `${payloadB64}.${toBase64Url(new Uint8Array(sig))}`;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders });
+  }
+  if (req.method !== 'POST') {
+    return jsonResponse({ ok: false, error: 'Method not allowed' }, 405);
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    const sitePassword = Deno.env.get('SITE_PASSWORD');
+    const tokenSecret = Deno.env.get('UNLOCK_TOKEN_SECRET');
+
+    if (!supabaseUrl || !serviceRoleKey || !sitePassword || !tokenSecret) {
+      return jsonResponse({ ok: false, error: 'Server secrets are not configured.' }, 500);
+    }
+
+    const body = await req.json().catch(() => null);
+    const password = typeof body?.password === 'string' ? body.password.trim() : '';
+    const slug = typeof body?.slug === 'string' && body.slug.trim() ? body.slug.trim() : 'happy-new-year-2027';
+
+    if (!password || password.length > 32) {
+      return jsonResponse({ ok: false, error: 'Vui lòng nhập mật khẩu hợp lệ.' }, 400);
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false }
+    });
+
+    // Derive non-reversible identifier hash from client IP + slug (never store raw IP)
+    const rawIp =
+      req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      req.headers.get('cf-connecting-ip') ||
+      'unknown';
+    const identifierHash = await sha256Hex(`unlock:${slug}:${rawIp}:${tokenSecret.slice(0, 8)}`);
+
+    // Clean up expired attempt windows opportunistically
+    await supabaseAdmin
+      .from('unlock_attempts')
+      .delete()
+      .lt('expires_at', new Date().toISOString());
+
+    const { data: attemptRow } = await supabaseAdmin
+      .from('unlock_attempts')
+      .select('id, failed_attempts, blocked_until, last_attempt_at')
+      .eq('identifier_hash', identifierHash)
+      .maybeSingle();
+
+    const now = new Date();
+    if (attemptRow?.blocked_until && new Date(attemptRow.blocked_until) > now) {
+      const retrySeconds = Math.ceil((new Date(attemptRow.blocked_until).getTime() - now.getTime()) / 1000);
+      return jsonResponse(
+        {
+          ok: false,
+          code: 'RATE_LIMITED',
+          retryAfterSeconds: retrySeconds,
+          error: `Bạn đã thử sai nhiều lần. Vui lòng đợi khoảng ${Math.ceil(retrySeconds / 60)} phút rồi thử lại nhé.`
+        },
+        429
+      );
+    }
+
+    // Throttle rapid consecutive bursts (< 650ms)
+    if (attemptRow?.last_attempt_at && now.getTime() - new Date(attemptRow.last_attempt_at).getTime() < 650) {
+      return jsonResponse(
+        {
+          ok: false,
+          code: 'TOO_FAST',
+          error: 'Bạn thao tác hơi nhanh một chút, thử lại sau giây lát nhé!'
+        },
+        429
+      );
+    }
+
+    const isValid = timingSafeEqual(password, sitePassword);
+
+    if (!isValid) {
+      const nextFails = (attemptRow?.failed_attempts ?? 0) + 1;
+      const shouldBlock = nextFails >= MAX_FAILED_ATTEMPTS;
+      const blockedUntil = shouldBlock
+        ? new Date(now.getTime() + BLOCK_MINUTES * 60 * 1000).toISOString()
+        : null;
+
+      await supabaseAdmin.from('unlock_attempts').upsert(
+        {
+          identifier_hash: identifierHash,
+          failed_attempts: shouldBlock ? 0 : nextFails,
+          first_attempt_at: attemptRow ? undefined : now.toISOString(),
+          last_attempt_at: now.toISOString(),
+          blocked_until: blockedUntil,
+          expires_at: new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString()
+        },
+        { onConflict: 'identifier_hash' }
+      );
+
+      return jsonResponse(
+        {
+          ok: false,
+          code: 'INVALID_PASSWORD',
+          remainingAttempts: shouldBlock ? 0 : Math.max(0, MAX_FAILED_ATTEMPTS - nextFails),
+          error: shouldBlock
+            ? `Hình như chưa đúng rồi. Tạm nghỉ ${BLOCK_MINUTES} phút trước khi thử lại nhé!`
+            : 'Hình như chưa đúng rồi, thử nhớ lại một chút nhé!'
+        },
+        401
+      );
+    }
+
+    // Clear failed attempts on success
+    if (attemptRow) {
+      await supabaseAdmin.from('unlock_attempts').delete().eq('identifier_hash', identifierHash);
+    }
+
+    // Fetch private site_content
+    const { data: content, error: contentErr } = await supabaseAdmin
+      .from('site_content')
+      .select(
+        'slug, recipient_name, sender_name, event_title, event_date, subtitle, greeting, letter_body, signature, secret_note_title, secret_note_body, music_source, music_bucket, music_path, music_loop, is_published, updated_at'
+      )
+      .eq('slug', slug)
+      .maybeSingle();
+
+    if (contentErr || !content) {
+      return jsonResponse({ ok: false, error: 'Không tìm thấy nội dung tấm thiệp.' }, 404);
+    }
+
+    if (!content.is_published) {
+      return jsonResponse({ ok: false, error: 'Tấm thiệp hiện đang được chủ sở hữu chỉnh sửa.' }, 403);
+    }
+
+    // Create Signed URL if music_source is 'supabase'
+    let signedMusicUrl: string | null = null;
+    if (content.music_source === 'supabase' && content.music_bucket && content.music_path) {
+      const { data: signedData } = await supabaseAdmin.storage
+        .from(content.music_bucket)
+        .createSignedUrl(content.music_path, SIGNED_AUDIO_TTL_SECONDS);
+
+      if (signedData?.signedUrl) {
+        signedMusicUrl = signedData.signedUrl;
+      }
+    }
+
+    const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
+    const unlockToken = await signUnlockToken({ slug: content.slug, exp }, tokenSecret);
+
+    return jsonResponse({
+      ok: true,
+      unlockToken,
+      expiresAt: exp,
+      content: {
+        slug: content.slug,
+        recipient_name: content.recipient_name,
+        sender_name: content.sender_name,
+        event_title: content.event_title,
+        event_date: content.event_date,
+        subtitle: content.subtitle,
+        greeting: content.greeting,
+        letter_body: content.letter_body,
+        signature: content.signature,
+        secret_note_title: content.secret_note_title,
+        secret_note_body: content.secret_note_body,
+        music_source: content.music_source,
+        music_loop: content.music_loop,
+        music_url: signedMusicUrl,
+        updated_at: content.updated_at
+      }
+    });
+  } catch (_) {
+    return jsonResponse({ ok: false, error: 'Đã xảy ra lỗi khi kết nối máy chủ.' }, 500);
+  }
+});
