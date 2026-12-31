@@ -305,6 +305,7 @@
     inputEl: document.getElementById('passcode-input'),
     dotsEls: document.querySelectorAll('#passcode-dots .passcode-dot'),
     errorEl: document.getElementById('passcode-error'),
+    retryBtnEl: document.getElementById('btn-retry-unlock'),
     toggleBtnEl: document.getElementById('btn-toggle-pass'),
     eyeIconEl: document.getElementById('eye-icon'),
     submitBtnEl: document.getElementById('btn-unlock'),

@@ -1,23 +1,40 @@
 // Supabase Edge Function: submit-reply
-// Verifies HMAC-SHA256 unlockToken, validates & sanitizes display_name & message,
-// applies basic rate limiting, and persists into public.guest_replies.
+// Verifies HMAC-SHA256 unlockToken, validates & sanitizes displayName & message,
+// applies cooldown rate limiting, and persists into public.guest_replies.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://thanh-hung05.github.io',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:5500'
+]);
+
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') || '';
+  const allowedOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://thanh-hung05.github.io';
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin'
+  };
+}
 
 const MAX_NAME_LENGTH = 40;
 const MAX_MESSAGE_LENGTH = 1000;
 const REPLY_COOLDOWN_SECONDS = 15;
 
-function jsonResponse(body: Record<string, unknown>, status = 200) {
+function jsonResponse(req: Request, body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' }
+    headers: {
+      ...buildCorsHeaders(req),
+      'Content-Type': 'application/json; charset=utf-8'
+    }
   });
 }
 
@@ -27,12 +44,6 @@ function fromBase64Url(b64u: string): Uint8Array {
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
-}
-
-function toBase64Url(bytes: Uint8Array): string {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
 async function sha256Hex(input: string): Promise<string> {
@@ -47,21 +58,22 @@ async function verifyUnlockToken(token: string, secret: string): Promise<{ slug:
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
-
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['verify']
-  );
-
-  const expectedSig = await crypto.subtle.sign('HMAC', key, enc.encode(payloadB64));
-  const expectedB64 = toBase64Url(new Uint8Array(expectedSig));
-  if (expectedB64 !== sigB64) return null;
+  if (!payloadB64 || !sigB64) return null;
 
   try {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+
+    const sigBytes = fromBase64Url(sigB64);
+    const valid = await crypto.subtle.verify('HMAC', key, sigBytes, enc.encode(payloadB64));
+    if (!valid) return null;
+
     const parsed = JSON.parse(new TextDecoder().decode(fromBase64Url(payloadB64)));
     if (!parsed || typeof parsed.slug !== 'string' || typeof parsed.exp !== 'number') return null;
     if (Math.floor(Date.now() / 1000) > parsed.exp) return null;
@@ -77,10 +89,10 @@ function sanitizeText(input: string): string {
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: buildCorsHeaders(req) });
   }
   if (req.method !== 'POST') {
-    return jsonResponse({ ok: false, error: 'Method not allowed' }, 405);
+    return jsonResponse(req, { ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed' }, 405);
   }
 
   try {
@@ -89,38 +101,62 @@ Deno.serve(async (req: Request) => {
     const tokenSecret = Deno.env.get('UNLOCK_TOKEN_SECRET');
 
     if (!supabaseUrl || !serviceRoleKey || !tokenSecret) {
-      return jsonResponse({ ok: false, error: 'Server secrets are not configured.' }, 500);
+      return jsonResponse(
+        req,
+        { ok: false, code: 'SERVER_CONFIG_ERROR', error: 'Server secrets are not configured.' },
+        500
+      );
     }
 
     const body = await req.json().catch(() => null);
-    const unlockToken = typeof body?.unlockToken === 'string' ? body.unlockToken.trim() : '';
-    const rawName = typeof body?.displayName === 'string' ? body.displayName : '';
-    const rawMessage = typeof body?.message === 'string' ? body.message : '';
+    if (!body || typeof body !== 'object') {
+      return jsonResponse(req, { ok: false, code: 'INVALID_JSON', error: 'Dữ liệu JSON không hợp lệ.' }, 400);
+    }
+
+    const unlockToken = typeof body.unlockToken === 'string' ? body.unlockToken.trim() : '';
+    const rawName =
+      typeof body.displayName === 'string'
+        ? body.displayName
+        : typeof body.display_name === 'string'
+        ? body.display_name
+        : '';
+    const rawMessage = typeof body.message === 'string' ? body.message : '';
 
     if (!unlockToken) {
-      return jsonResponse({ ok: false, error: 'Phiên mở khóa không hợp lệ. Vui lòng mở khóa thiệp trước.' }, 401);
+      return jsonResponse(
+        req,
+        { ok: false, code: 'TOKEN_MISSING', error: 'Phiên mở khóa không hợp lệ. Vui lòng mở khóa thiệp trước.' },
+        401
+      );
     }
 
     const tokenData = await verifyUnlockToken(unlockToken, tokenSecret);
     if (!tokenData) {
-      return jsonResponse({ ok: false, error: 'Phiên mở khóa đã hết hạn. Vui lòng tải lại trang và mở khóa lại.' }, 401);
+      return jsonResponse(
+        req,
+        { ok: false, code: 'TOKEN_INVALID', error: 'Phiên mở khóa đã hết hạn hoặc không hợp lệ. Vui lòng tải lại trang và mở khóa lại.' },
+        401
+      );
     }
 
     const displayName = sanitizeText(rawName).slice(0, MAX_NAME_LENGTH) || 'Hà Phương';
     const message = sanitizeText(rawMessage);
 
     if (!message) {
-      return jsonResponse({ ok: false, error: 'Vui lòng nhập lời hồi đáp trước khi gửi nhé.' }, 400);
+      return jsonResponse(req, { ok: false, code: 'EMPTY_MESSAGE', error: 'Vui lòng nhập lời hồi đáp trước khi gửi nhé.' }, 400);
     }
     if (message.length > MAX_MESSAGE_LENGTH) {
-      return jsonResponse({ ok: false, error: `Lời nhắn tối đa ${MAX_MESSAGE_LENGTH} ký tự.` }, 400);
+      return jsonResponse(
+        req,
+        { ok: false, code: 'MESSAGE_TOO_LONG', error: `Lời nhắn tối đa ${MAX_MESSAGE_LENGTH} ký tự.` },
+        400
+      );
     }
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false }
     });
 
-    // Rate-limit reply submissions per IP hash
     const rawIp =
       req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
       req.headers.get('cf-connecting-ip') ||
@@ -139,21 +175,30 @@ Deno.serve(async (req: Request) => {
       if (elapsedSec < REPLY_COOLDOWN_SECONDS) {
         const waitSec = Math.ceil(REPLY_COOLDOWN_SECONDS - elapsedSec);
         return jsonResponse(
-          { ok: false, error: `Bạn vừa gửi một lời nhắn rồi, hãy đợi ${waitSec} giây nữa nhé.` },
+          req,
+          { ok: false, code: 'RATE_LIMITED', error: `Bạn vừa gửi một lời nhắn rồi, hãy đợi ${waitSec} giây nữa nhé.` },
           429
         );
       }
     }
 
-    const { error: insertErr } = await supabaseAdmin.from('guest_replies').insert({
-      site_slug: tokenData.slug,
-      display_name: displayName,
-      message,
-      status: 'new'
-    });
+    const { data: inserted, error: insertErr } = await supabaseAdmin
+      .from('guest_replies')
+      .insert({
+        site_slug: tokenData.slug,
+        display_name: displayName,
+        message,
+        status: 'new'
+      })
+      .select('id, created_at')
+      .single();
 
-    if (insertErr) {
-      return jsonResponse({ ok: false, error: 'Không thể lưu lời nhắn lên đám mây. Vui lòng thử lại.' }, 500);
+    if (insertErr || !inserted?.id) {
+      return jsonResponse(
+        req,
+        { ok: false, code: 'DATABASE_ERROR', error: 'Không thể lưu lời nhắn lên cơ sở dữ liệu. Vui lòng thử lại.' },
+        500
+      );
     }
 
     await supabaseAdmin.from('unlock_attempts').upsert(
@@ -167,11 +212,17 @@ Deno.serve(async (req: Request) => {
       { onConflict: 'identifier_hash' }
     );
 
-    return jsonResponse({
+    return jsonResponse(req, {
       ok: true,
+      replyId: inserted.id,
+      createdAt: inserted.created_at,
       message: 'Đã gửi lời nhắn của bạn. Cảm ơn vì đã hồi đáp! ❤️'
     });
   } catch (_) {
-    return jsonResponse({ ok: false, error: 'Đã xảy ra lỗi khi gửi hồi đáp.' }, 500);
+    return jsonResponse(
+      req,
+      { ok: false, code: 'INTERNAL_ERROR', error: 'Đã xảy ra lỗi khi gửi hồi đáp.' },
+      500
+    );
   }
 });

@@ -14,6 +14,7 @@ window.PasswordController = (() => {
     inputEl,
     dotsEls,
     errorEl,
+    retryBtnEl,
     toggleBtnEl,
     eyeIconEl,
     submitBtnEl,
@@ -24,14 +25,16 @@ window.PasswordController = (() => {
     function setLoading(loading) {
       submitting = loading;
       submitBtnEl.disabled = loading;
+      if (retryBtnEl) retryBtnEl.disabled = loading;
       submitBtnEl.innerHTML = loading
         ? '<span class="inline-spinner" aria-hidden="true"></span><span>Đang xác minh...</span>'
         : '<span>MỞ KHÓA ❤️</span>';
     }
 
-    function showError(msg) {
+    function showError(msg, retryable = false) {
       errorEl.textContent = msg;
       errorEl.classList.add('is-visible');
+      if (retryBtnEl) retryBtnEl.style.display = retryable ? 'inline-flex' : 'none';
       inputEl.classList.add('is-error-border');
       inputEl.classList.remove('is-shaking');
       void inputEl.offsetWidth;
@@ -42,6 +45,7 @@ window.PasswordController = (() => {
       const len = inputEl.value.length;
       dotsEls.forEach((dot, idx) => dot.classList.toggle('is-filled', idx < len));
       errorEl.classList.remove('is-visible');
+      if (retryBtnEl) retryBtnEl.style.display = 'none';
       inputEl.classList.remove('is-error-border');
     });
 
@@ -68,22 +72,21 @@ window.PasswordController = (() => {
       });
     }
 
-    formEl.addEventListener('submit', async (e) => {
-      e.preventDefault();
+    async function handleSubmit() {
       if (submitting) return;
-
       const password = inputEl.value.trim();
       if (!password) {
         showError('Vui lòng nhập mật khẩu trước nhé!');
         return;
       }
 
+      if (retryBtnEl) retryBtnEl.style.display = 'none';
       setLoading(true);
       const result = await window.CloudService.unlockOrRoute(password);
 
       if (!result.ok) {
         setLoading(false);
-        showError(result.error);
+        showError(result.error, Boolean(result.retryable));
         return;
       }
 
@@ -103,7 +106,16 @@ window.PasswordController = (() => {
         '<path fill="#FFF9FC" stroke="none" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>';
 
       onGuestSuccess(result);
+    }
+
+    formEl.addEventListener('submit', (e) => {
+      e.preventDefault();
+      handleSubmit();
     });
+
+    if (retryBtnEl) {
+      retryBtnEl.addEventListener('click', handleSubmit);
+    }
   }
 
   return { init };

@@ -1,16 +1,14 @@
 /**
  * CloudService — Dual Access Router & Edge Function Client
- * - `unlockOrRoute(password)` verifies against `unlock-letter` Edge Function
- *   and supports first-time setup navigation into Server Control Center
- *   when Supabase is not yet configured (or Edge Function is unreachable).
- * - Stores `unlockToken` strictly in RAM.
+ * - Sends ONLY `apikey` Publishable Key (no Bearer token header with Publishable Key).
+ * - Handles HTTP 400, 401, 403, 404, 429, 500, CORS, and network errors distinctly.
+ * - Stores `unlockToken` strictly in RAM (never in localStorage or URL).
  */
 window.CloudService = (() => {
   'use strict';
 
   // SHA-256 of salted navigation code ('hny2027-nav:' + code) used ONLY for
   // first-time setup UI navigation before Supabase is connected.
-  // Never grants any database, storage, or admin access (Supabase Auth + RLS required).
   const SETUP_NAV_DIGEST = '9d28590c41b26d8cfd02ae482b852f5d2176a2ef5d57ce1ab3dea3b8e2562c80';
 
   let unlockToken = null;
@@ -53,11 +51,93 @@ window.CloudService = (() => {
     };
   }
 
+  function mapUnlockHttpError(status, data) {
+    if (status === 400) {
+      return {
+        ok: false,
+        status,
+        code: data?.code || 'BAD_REQUEST',
+        retryable: false,
+        error: data?.error || 'Dữ liệu mật khẩu chưa hợp lệ. Vui lòng kiểm tra lại.'
+      };
+    }
+    if (status === 401) {
+      if (data?.code === 'INVALID_PASSWORD') {
+        return {
+          ok: false,
+          status,
+          code: 'INVALID_PASSWORD',
+          retryable: false,
+          error: data.error || 'Mật khẩu chưa chính xác, vui lòng thử lại!'
+        };
+      }
+      return {
+        ok: false,
+        status,
+        code: 'GATEWAY_UNAUTHORIZED',
+        retryable: true,
+        error: 'Máy chủ từ chối xác thực (HTTP 401). Kiểm tra deploy --no-verify-jwt hoặc Publishable Key.'
+      };
+    }
+    if (status === 403) {
+      return {
+        ok: false,
+        status,
+        code: data?.code || 'FORBIDDEN',
+        retryable: false,
+        error: data?.error || 'Tấm thiệp hiện đang tạm ẩn để chủ sở hữu chỉnh sửa.'
+      };
+    }
+    if (status === 404) {
+      return {
+        ok: false,
+        status,
+        code: data?.code || 'NOT_FOUND',
+        retryable: true,
+        error: data?.error || 'Không tìm thấy Edge Function unlock-letter trên máy chủ (HTTP 404).'
+      };
+    }
+    if (status === 429) {
+      return {
+        ok: false,
+        status,
+        code: data?.code || 'RATE_LIMITED',
+        retryable: true,
+        error: data?.error || 'Bạn đã thử nhiều lần. Vui lòng đợi một lát rồi thử lại nhé.'
+      };
+    }
+    return {
+      ok: false,
+      status,
+      code: data?.code || 'SERVER_ERROR',
+      retryable: true,
+      error: data?.error || `Máy chủ Supabase đang gặp sự cố (HTTP ${status}). Vui lòng thử lại.`
+    };
+  }
+
+  function mapReplyHttpError(status, data) {
+    if (status === 400) {
+      return data?.error || 'Nội dung hồi đáp chưa hợp lệ. Vui lòng kiểm tra lại.';
+    }
+    if (status === 401) {
+      return data?.error || 'Phiên mở khóa không hợp lệ hoặc đã hết hạn. Vui lòng tải lại trang và mở khóa lại.';
+    }
+    if (status === 403) {
+      return data?.error || 'Không có quyền gửi lời hồi đáp lúc này (HTTP 403).';
+    }
+    if (status === 404) {
+      return 'Edge Function submit-reply chưa được triển khai trên Supabase (HTTP 404).';
+    }
+    if (status === 429) {
+      return data?.error || 'Bạn vừa gửi lời nhắn trước đó, hãy đợi vài giây rồi thử lại nhé.';
+    }
+    return data?.error || `Máy chủ gặp lỗi khi lưu hồi đáp (HTTP ${status}). Nội dung của bạn vẫn được giữ nguyên.`;
+  }
+
   async function unlockOrRoute(password) {
     const ep = getEndpoints();
     const matchesSetupNav = await isSetupNavCode(password);
 
-    // First-time setup: Supabase not configured yet -> allow Server Control Center setup with nav code
     if (!ep.configured) {
       if (matchesSetupNav) {
         return { ok: true, mode: 'admin', setupMode: true };
@@ -65,7 +145,8 @@ window.CloudService = (() => {
       return {
         ok: false,
         code: 'NOT_CONFIGURED',
-        error: 'Hệ thống chưa được kết nối máy chủ Supabase. Chủ sở hữu có thể vào Server Control Center để cấu hình.'
+        retryable: false,
+        error: 'Website chưa được cấu hình kết nối Supabase. Chủ sở hữu cần hoàn tất cài đặt trước.'
       };
     }
 
@@ -84,18 +165,13 @@ window.CloudService = (() => {
 
       const data = await res.json().catch(() => ({}));
 
-      // If Edge Function is not deployed yet or misconfigured, still let owner open Server Control Center to fix it
-      if ((res.status === 404 || res.status >= 500) && matchesSetupNav) {
+      // Allow owner to open Server Control Center to diagnose undeployed/misconfigured Edge Functions
+      if (matchesSetupNav && (res.status === 404 || res.status >= 500 || (res.status === 401 && !data?.code))) {
         return { ok: true, mode: 'admin', setupMode: true };
       }
 
       if (!res.ok || !data.ok) {
-        return {
-          ok: false,
-          status: res.status,
-          code: data.code || 'UNLOCK_FAILED',
-          error: data.error || 'Mật khẩu chưa chính xác, vui lòng thử lại!'
-        };
+        return mapUnlockHttpError(res.status, data);
       }
 
       if (data.mode === 'admin') {
@@ -114,10 +190,14 @@ window.CloudService = (() => {
       if (matchesSetupNav) {
         return { ok: true, mode: 'admin', setupMode: true };
       }
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
       return {
         ok: false,
-        code: 'NETWORK_ERROR',
-        error: 'Kết nối mạng bị gián đoạn. Vui lòng kiểm tra Internet và thử lại.'
+        code: isOffline ? 'OFFLINE' : 'CORS_OR_NETWORK',
+        retryable: true,
+        error: isOffline
+          ? 'Thiết bị đang ngoại tuyến. Vui lòng bật kết nối mạng rồi nhấn Thử lại.'
+          : 'Không thể kết nối tới Edge Function (kiểm tra đã deploy unlock-letter, CORS hoặc mạng Internet).'
       };
     }
   }
@@ -125,10 +205,14 @@ window.CloudService = (() => {
   async function submitReply({ displayName, message }) {
     const ep = getEndpoints();
     if (!ep.configured) {
-      return { ok: false, error: 'Chưa cấu hình kết nối Supabase.' };
+      return { ok: false, retryable: false, error: 'Chưa cấu hình kết nối Supabase.' };
     }
     if (!unlockToken) {
-      return { ok: false, error: 'Phiên mở khóa không hợp lệ. Vui lòng tải lại trang và mở khóa lại.' };
+      return {
+        ok: false,
+        retryable: false,
+        error: 'Phiên mở khóa không hợp lệ. Vui lòng tải lại trang và mở khóa lại.'
+      };
     }
 
     try {
@@ -149,7 +233,9 @@ window.CloudService = (() => {
       if (!res.ok || !data.ok) {
         return {
           ok: false,
-          error: data.error || 'Không thể gửi lời hồi đáp lúc này. Vui lòng thử lại.'
+          status: res.status,
+          retryable: res.status === 429 || res.status >= 500 || res.status === 404,
+          error: mapReplyHttpError(res.status, data)
         };
       }
 
@@ -158,9 +244,13 @@ window.CloudService = (() => {
         message: data.message || 'Đã gửi lời nhắn của bạn. Cảm ơn vì đã hồi đáp! ❤️'
       };
     } catch {
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
       return {
         ok: false,
-        error: 'Mạng đang chậm hoặc mất kết nối. Nội dung bạn nhập vẫn được giữ lại để thử gửi lại.'
+        retryable: true,
+        error: isOffline
+          ? 'Thiết bị đang mất mạng. Nội dung của bạn vẫn được giữ lại, hãy thử gửi lại khi có mạng.'
+          : 'Không thể kết nối tới submit-reply (kiểm tra deploy Edge Function / CORS). Nội dung của bạn vẫn được giữ lại.'
       };
     }
   }

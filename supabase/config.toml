@@ -1,0 +1,12 @@
+# Supabase Project Configuration for Edge Functions
+# Ensures guest-accessible functions use internal HMAC/secret verification
+# instead of Supabase Gateway user-JWT verification.
+
+[functions.unlock-letter]
+verify_jwt = false
+
+[functions.submit-reply]
+verify_jwt = false
+
+[functions.server-health]
+verify_jwt = false

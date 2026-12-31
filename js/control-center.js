@@ -666,17 +666,34 @@ window.ServerControlCenter = (() => {
           headers: { 'Content-Type': 'application/json', apikey: cleanKey }
         });
         const fnData = await res.json().catch(() => null);
-        if (res.ok && fnData?.ok) {
-          fnOk = true;
+        if (res.ok && fnData?.edge_runtime === 'active') {
           const sr = fnData.secrets_ready || {};
-          fnDetail = `Active • Secrets (SITE_PASSWORD: ${sr.site_password ? 'OK' : 'Thiếu'}, ADMIN_ACCESS_CODE: ${
-            sr.admin_access_code ? 'OK' : 'Chưa đặt'
-          })`;
+          const missingSecrets = [];
+          if (!sr.site_password) missingSecrets.push('SITE_PASSWORD');
+          if (!sr.unlock_token_secret) missingSecrets.push('UNLOCK_TOKEN_SECRET');
+          if (!sr.admin_access_code) missingSecrets.push('ADMIN_ACCESS_CODE');
+
+          if (fnData.ok && missingSecrets.length === 0) {
+            fnOk = true;
+            fnDetail = `Active • DB: OK • Storage: OK • Đủ 3 Secrets (RLS ${fnData.rls_enabled_tables || 4}/4).`;
+          } else if (missingSecrets.length > 0) {
+            fnDetail = `Active nhưng thiếu Function Secrets: ${missingSecrets.join(', ')}.`;
+          } else {
+            const diag = fnData.diagnostics || {};
+            fnDetail = diag.db_error_message || diag.storage_error_message || 'Edge Function chạy nhưng kiểm tra DB/Storage thất bại.';
+          }
+        } else if (res.status === 401 || res.status === 403) {
+          fnDetail = `HTTP ${res.status}: Edge Function đang bật Verify JWT. Cần deploy kèm --no-verify-jwt (hoặc kiểm tra supabase/config.toml).`;
+        } else if (res.status === 404) {
+          fnDetail = 'HTTP 404: Edge Function server-health chưa được triển khai lên Supabase.';
         } else {
-          fnDetail = `HTTP ${res.status}: Edge Function server-health chưa được deploy hoặc lỗi.`;
+          fnDetail = `HTTP ${res.status}: Edge Function server-health phản hồi lỗi.`;
         }
       } catch {
-        fnDetail = 'Không gọi được Edge Functions (kiểm tra đã deploy kèm --no-verify-jwt chưa).';
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        fnDetail = isOffline
+          ? 'Thiết bị đang ngoại tuyến.'
+          : 'Không gọi được Edge Functions (kiểm tra đã deploy server-health chưa hoặc lỗi CORS).';
       }
     } else {
       fnDetail = 'Chưa kết nối.';

@@ -1,26 +1,43 @@
 // Supabase Edge Function: unlock-letter
 // Dual Access Router (Server-side verification):
-// - SITE_PASSWORD (guest mode) -> returns private site_content + Signed URL + unlockToken
-// - ADMIN_ACCESS_CODE (admin mode) -> returns { ok: true, mode: 'admin' } to open Server Control Center
-// Enforces rate limiting via public.unlock_attempts without storing raw IPs or passwords.
+// - SITE_PASSWORD (guest mode) -> verifies password, rate-limits via unlock_attempts,
+//   fetches private site_content, creates Signed URL for private audio, issues HMAC unlockToken.
+// - ADMIN_ACCESS_CODE (admin navigation) -> returns { ok: true, mode: 'admin' }.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
+const ALLOWED_ORIGINS = new Set([
+  'https://thanh-hung05.github.io',
+  'http://localhost:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:3000',
+  'http://127.0.0.1:5500'
+]);
+
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') || '';
+  const allowedOrigin = ALLOWED_ORIGINS.has(origin) ? origin : 'https://thanh-hung05.github.io';
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin'
+  };
+}
 
 const MAX_FAILED_ATTEMPTS = 5;
 const BLOCK_MINUTES = 5;
 const TOKEN_TTL_SECONDS = 60 * 60 * 4;
 const SIGNED_AUDIO_TTL_SECONDS = 60 * 60 * 2;
 
-function jsonResponse(body: Record<string, unknown>, status = 200) {
+function jsonResponse(req: Request, body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' }
+    headers: {
+      ...buildCorsHeaders(req),
+      'Content-Type': 'application/json; charset=utf-8'
+    }
   });
 }
 
@@ -66,10 +83,10 @@ async function signUnlockToken(payload: Record<string, unknown>, secret: string)
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
+    return new Response(null, { status: 204, headers: buildCorsHeaders(req) });
   }
   if (req.method !== 'POST') {
-    return jsonResponse({ ok: false, error: 'Method not allowed' }, 405);
+    return jsonResponse(req, { ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Method not allowed' }, 405);
   }
 
   try {
@@ -80,15 +97,23 @@ Deno.serve(async (req: Request) => {
     const tokenSecret = Deno.env.get('UNLOCK_TOKEN_SECRET');
 
     if (!supabaseUrl || !serviceRoleKey || !sitePassword || !tokenSecret) {
-      return jsonResponse({ ok: false, error: 'Server secrets are not configured.' }, 500);
+      return jsonResponse(
+        req,
+        { ok: false, code: 'SERVER_CONFIG_ERROR', error: 'Server secrets are not configured.' },
+        500
+      );
     }
 
     const body = await req.json().catch(() => null);
-    const password = typeof body?.password === 'string' ? body.password.trim() : '';
-    const slug = typeof body?.slug === 'string' && body.slug.trim() ? body.slug.trim() : 'happy-new-year-2027';
+    if (!body || typeof body !== 'object') {
+      return jsonResponse(req, { ok: false, code: 'INVALID_JSON', error: 'Dữ liệu JSON không hợp lệ.' }, 400);
+    }
+
+    const password = typeof body.password === 'string' ? body.password.trim() : '';
+    const slug = typeof body.slug === 'string' && body.slug.trim() ? body.slug.trim() : 'happy-new-year-2027';
 
     if (!password || password.length > 32) {
-      return jsonResponse({ ok: false, error: 'Vui lòng nhập mật khẩu hợp lệ.' }, 400);
+      return jsonResponse(req, { ok: false, code: 'BAD_INPUT', error: 'Vui lòng nhập mật khẩu hợp lệ.' }, 400);
     }
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
@@ -116,6 +141,7 @@ Deno.serve(async (req: Request) => {
     if (attemptRow?.blocked_until && new Date(attemptRow.blocked_until) > now) {
       const retrySeconds = Math.ceil((new Date(attemptRow.blocked_until).getTime() - now.getTime()) / 1000);
       return jsonResponse(
+        req,
         {
           ok: false,
           code: 'RATE_LIMITED',
@@ -128,6 +154,7 @@ Deno.serve(async (req: Request) => {
 
     if (attemptRow?.last_attempt_at && now.getTime() - new Date(attemptRow.last_attempt_at).getTime() < 650) {
       return jsonResponse(
+        req,
         {
           ok: false,
           code: 'TOO_FAST',
@@ -160,6 +187,7 @@ Deno.serve(async (req: Request) => {
       );
 
       return jsonResponse(
+        req,
         {
           ok: false,
           code: 'INVALID_PASSWORD',
@@ -178,7 +206,7 @@ Deno.serve(async (req: Request) => {
 
     // Mode 2: Server / Admin Access navigation only (still requires Supabase Auth + site_admins)
     if (isAdminMatch) {
-      return jsonResponse({
+      return jsonResponse(req, {
         ok: true,
         mode: 'admin'
       });
@@ -193,12 +221,20 @@ Deno.serve(async (req: Request) => {
       .eq('slug', slug)
       .maybeSingle();
 
-    if (contentErr || !content) {
-      return jsonResponse({ ok: false, error: 'Không tìm thấy nội dung tấm thiệp.' }, 404);
+    if (contentErr) {
+      return jsonResponse(
+        req,
+        { ok: false, code: 'DATABASE_ERROR', error: 'Không thể đọc dữ liệu thiệp từ cơ sở dữ liệu.' },
+        500
+      );
+    }
+
+    if (!content) {
+      return jsonResponse(req, { ok: false, code: 'NOT_FOUND', error: 'Không tìm thấy nội dung tấm thiệp.' }, 404);
     }
 
     if (!content.is_published) {
-      return jsonResponse({ ok: false, error: 'Tấm thiệp hiện đang tạm ẩn để chỉnh sửa.' }, 403);
+      return jsonResponse(req, { ok: false, code: 'UNPUBLISHED', error: 'Tấm thiệp hiện đang tạm ẩn để chỉnh sửa.' }, 403);
     }
 
     let signedMusicUrl: string | null = null;
@@ -215,7 +251,7 @@ Deno.serve(async (req: Request) => {
     const exp = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;
     const unlockToken = await signUnlockToken({ slug: content.slug, exp }, tokenSecret);
 
-    return jsonResponse({
+    return jsonResponse(req, {
       ok: true,
       mode: 'guest',
       unlockToken,
@@ -239,6 +275,10 @@ Deno.serve(async (req: Request) => {
       }
     });
   } catch (_) {
-    return jsonResponse({ ok: false, error: 'Đã xảy ra lỗi khi kết nối máy chủ.' }, 500);
+    return jsonResponse(
+      req,
+      { ok: false, code: 'INTERNAL_ERROR', error: 'Đã xảy ra lỗi khi xử lý yêu cầu mở khóa.' },
+      500
+    );
   }
 });
