@@ -36,7 +36,7 @@ Tài liệu này hướng dẫn từng bước từ đầu dành cho dự án **
 
 ## Bước 3: Chạy file SQL Migration tạo bảng và dữ liệu mặc định
 - **Màn hình cần truy cập:** Supabase Dashboard → **SQL Editor** → **New query**.
-- **Thao tác cần thực hiện:** Mở file `supabase/migrations/001_initial_schema.sql` trong dự án, sao chép toàn bộ nội dung dán vào SQL Editor và nhấn **Run**.
+- **Thao tác cần thực hiện:** Mở file `supabase/migrations/001_initial_schema.sql` trong dự án, sao chép toàn bộ nội dung dán vào SQL Editor và nhấn **Run**. (Nếu bạn đã chạy `001_initial_schema.sql` từ phiên bản trước, hãy chạy thêm `supabase/migrations/002_health_and_admin_rpc.sql` để bổ sung hàm `health_check()` và `admin_db_overview()`.)
 - **Dữ liệu cần điền:** Toàn bộ nội dung file `supabase/migrations/001_initial_schema.sql`.
 - **Kết quả mong đợi:** Thông báo `Success. No rows returned`. Kiểm tra **Table Editor** thấy đủ 4 bảng: `site_content`, `guest_replies`, `site_admins`, `unlock_attempts`, và bảng `site_content` đã có dòng `happy-new-year-2027` dành cho **Hà Phương** (`01/01/2027`).
 - **Cách xử lý khi gặp lỗi:** Nếu báo lỗi quyền hoặc cú pháp, đảm bảo đã sao chép **toàn bộ** file từ đầu đến cuối và chạy lại một lần nữa (script có dùng `if not exists` / `on conflict do nothing` nên an toàn khi chạy lại).
@@ -65,33 +65,35 @@ Tài liệu này hướng dẫn từng bước từ đầu dành cho dự án **
 
 ---
 
-## Bước 6: Triển khai 2 Supabase Edge Functions (`unlock-letter` & `submit-reply`)
+## Bước 6: Triển khai 3 Supabase Edge Functions (`unlock-letter`, `submit-reply`, `server-health`)
 - **Màn hình cần truy cập:** Terminal trên máy tính (hoặc **Edge Functions** trong Supabase Dashboard).
-- **Thao tác cần thực hiện:** Cài Supabase CLI, đăng nhập, liên kết project và deploy 2 Edge Functions:
+- **Thao tác cần thực hiện:** Cài Supabase CLI, đăng nhập, liên kết project và deploy đủ 3 Edge Functions:
   ```bash
   npm install -g supabase
   supabase login
   supabase link --project-ref <MA_PROJECT_REF_CUA_BAN>
   supabase functions deploy unlock-letter --no-verify-jwt
   supabase functions deploy submit-reply --no-verify-jwt
+  supabase functions deploy server-health --no-verify-jwt
   ```
 - **Dữ liệu cần điền:** Thay `<MA_PROJECT_REF_CUA_BAN>` bằng chuỗi ID trong Project URL (ví dụ `abcdefghijkl`).
-- **Kết quả mong đợi:** Trong Dashboard → **Edge Functions** thấy 2 hàm `unlock-letter` và `submit-reply` đang ở trạng thái **Active**.
+- **Kết quả mong đợi:** Trong Dashboard → **Edge Functions** thấy đủ 3 hàm `unlock-letter`, `submit-reply` và `server-health` đang ở trạng thái **Active**.
 - **Cách xử lý khi gặp lỗi:** Nếu trình duyệt báo lỗi `401` khi gọi Edge Function từ GitHub Pages, kiểm tra lại rằng đã deploy kèm `--no-verify-jwt` (vì người nhận mở thiệp chưa đăng nhập Supabase Auth; việc xác minh được thực hiện bằng mật khẩu + `unlockToken`).
 
 ---
 
-## Bước 7: Tạo Function Secrets (`SITE_PASSWORD` & `UNLOCK_TOKEN_SECRET`)
+## Bước 7: Tạo Function Secrets (`SITE_PASSWORD`, `ADMIN_ACCESS_CODE`, `UNLOCK_TOKEN_SECRET`)
 - **Màn hình cần truy cập:** Supabase Dashboard → **Edge Functions** → **Manage Secrets** (hoặc dùng Supabase CLI).
-- **Thao tác cần thực hiện:** Thêm 2 biến bí mật cho Edge Functions:
+- **Thao tác cần thực hiện:** Thêm 3 biến bí mật cho Edge Functions:
   ```bash
-  supabase secrets set SITE_PASSWORD=05072011 UNLOCK_TOKEN_SECRET=<CHUOI_NGU_NHIEN_DAI_32_KY_TU>
+  supabase secrets set SITE_PASSWORD=05072011 ADMIN_ACCESS_CODE=22225555 UNLOCK_TOKEN_SECRET=<CHUOI_NGU_NHIEN_DAI_32_KY_TU>
   ```
 - **Dữ liệu cần điền:**
-  - `SITE_PASSWORD`: `05072011`
+  - `SITE_PASSWORD`: `05072011` (mở thiệp gửi Hà Phương)
+  - `ADMIN_ACCESS_CODE`: `22225555` (mã điều hướng vào Server Control Center)
   - `UNLOCK_TOKEN_SECRET`: Một chuỗi bí mật ngẫu nhiên dài (ví dụ tự tạo 32–64 ký tự chữ và số).
-- **Kết quả mong đợi:** Hai secret xuất hiện trong danh sách Edge Function Secrets (giá trị được che ẩn).
-- **Cách xử lý khi gặp lỗi:** Nếu nhập đúng `05072011` vẫn báo lỗi `Server secrets are not configured`, hãy kiểm tra chính tả tên biến `SITE_PASSWORD` và `UNLOCK_TOKEN_SECRET` rồi deploy lại Edge Functions.
+- **Kết quả mong đợi:** Cả 3 secret xuất hiện trong danh sách Edge Function Secrets (giá trị được che ẩn).
+- **Cách xử lý khi gặp lỗi:** Nếu nhập đúng `05072011` hoặc `22225555` vẫn báo lỗi, hãy kiểm tra lại chính tả 3 biến secret rồi deploy lại Edge Functions.
 
 ---
 

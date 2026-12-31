@@ -4,238 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#160D24" />
-  <title>Admin Dashboard — A Secret New Year Wish 2027</title>
+  <meta name="theme-color" content="#0C0918" />
+  <title>HAPPY NEW YEAR 2027 — SERVER CONTROL CENTER</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@1,600&family=Dancing+Script:wght@700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/admin.css" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    button { cursor: pointer; border: none; background: none; font-family: inherit; color: inherit; }
+    input, textarea, select { font-family: inherit; color: inherit; }
+    body { margin: 0; overflow-x: clip; }
+  </style>
 </head>
-<body>
-
-  <!-- ========================================================================
-       ADMIN LOGIN SCREEN (SUPABASE AUTH)
-       ======================================================================== -->
-  <section class="admin-login-wrap" id="admin-login-section">
-    <form class="admin-login-card" id="admin-login-form">
-      <div class="admin-logo-heart" aria-hidden="true">❤️</div>
-      <h1 class="admin-login-title">Khu Vực Quản Trị</h1>
-      <p class="admin-login-sub">Đăng nhập bằng tài khoản chủ sở hữu đã cấp quyền trên Supabase Auth.</p>
-
-      <div class="form-group">
-        <label class="form-label" for="login-email">Email quản trị</label>
-        <input type="email" id="login-email" class="form-control" autocomplete="username" placeholder="admin@example.com" required />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="login-password">Mật khẩu tài khoản</label>
-        <input type="password" id="login-password" class="form-control" autocomplete="current-password" placeholder="••••••••" required />
-      </div>
-
-      <p class="form-message" id="login-message" role="alert" aria-live="polite"></p>
-
-      <button type="submit" class="admin-btn-primary" id="btn-login" style="width: 100%;">
-        Đăng nhập quản trị
-      </button>
-    </form>
-  </section>
-
-  <!-- ========================================================================
-       ADMIN DASHBOARD SHELL
-       ======================================================================== -->
-  <main class="admin-shell" id="admin-shell">
-    <header class="admin-topbar">
-      <div class="admin-topbar__title">
-        <h1>New Year 2027 • Cloud Admin</h1>
-        <p style="font-size:0.84rem;color:rgba(255,249,252,0.7);">Quản lý lời chúc, nhạc nền Supabase Storage và lời hồi đáp</p>
-      </div>
-      <div class="admin-topbar__meta">
-        <span class="status-badge status-badge--warning" id="cloud-status-badge">Đang đồng bộ</span>
-        <a href="index.html" class="admin-btn-secondary" style="text-decoration:none;">Xem trang thiệp</a>
-        <button type="button" class="admin-btn-secondary" id="btn-logout">Đăng xuất</button>
-      </div>
-    </header>
-
-    <!-- Overview Cards -->
-    <section class="overview-grid" aria-label="Tổng quan hệ thống">
-      <div class="metric-card">
-        <div class="metric-card__label">Website</div>
-        <div class="metric-card__value" id="metric-site-title">—</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-card__label">Trạng thái xuất bản</div>
-        <div class="metric-card__value" id="metric-publish-status">—</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-card__label">Cập nhật gần nhất</div>
-        <div class="metric-card__value" id="metric-updated-at">—</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-card__label">Lời hồi đáp</div>
-        <div class="metric-card__value" id="metric-reply-count">0 lời nhắn</div>
-      </div>
-      <div class="metric-card">
-        <div class="metric-card__label">Kho nhạc</div>
-        <div class="metric-card__value" id="metric-music-state" style="font-size:0.96rem;">—</div>
-      </div>
-    </section>
-
-    <!-- Navigation Tabs -->
-    <nav class="admin-tabs" aria-label="Chức năng quản trị">
-      <button type="button" class="admin-tab is-active" data-panel="panel-letter">Quản lý lời chúc</button>
-      <button type="button" class="admin-tab" data-panel="panel-music">Kho nhạc &amp; Storage</button>
-      <button type="button" class="admin-tab" data-panel="panel-replies">Lời hồi đáp</button>
-    </nav>
-
-    <!-- PANEL 1: LETTER CONTENT EDITOR -->
-    <section class="admin-panel is-active" id="panel-letter">
-      <div class="editor-split">
-        <form id="content-editor-form">
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="inp-recipient">Tên người nhận</label>
-              <input type="text" id="inp-recipient" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="inp-sender">Tên người gửi</label>
-              <input type="text" id="inp-sender" class="form-control" required />
-            </div>
-          </div>
-
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="inp-event-title">Tiêu đề sự kiện</label>
-              <input type="text" id="inp-event-title" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="inp-event-date">Ngày sự kiện</label>
-              <input type="text" id="inp-event-date" class="form-control" required />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="inp-subtitle">Câu giới thiệu</label>
-            <input type="text" id="inp-subtitle" class="form-control" />
-          </div>
-
-          <div class="form-row-2">
-            <div class="form-group">
-              <label class="form-label" for="inp-greeting">Lời chào mở đầu</label>
-              <input type="text" id="inp-greeting" class="form-control" required />
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="inp-signature">Chữ ký cuối thư</label>
-              <input type="text" id="inp-signature" class="form-control" required />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="inp-letter-body">Nội dung lá thư (ngăn cách đoạn bằng 1 dòng trống)</label>
-            <textarea id="inp-letter-body" class="form-textarea" required></textarea>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="inp-secret-title">Tiêu đề hộp quà bí mật</label>
-            <input type="text" id="inp-secret-title" class="form-control" />
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="inp-secret-body">Lời nhắn trong hộp quà</label>
-            <textarea id="inp-secret-body" class="form-textarea" style="min-height:110px;"></textarea>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="inp-published">Trạng thái xuất bản</label>
-            <select id="inp-published" class="form-select">
-              <option value="true">Đang xuất bản (cho phép mở khóa)</option>
-              <option value="false">Tạm ẩn (bảo trì / chỉnh sửa)</option>
-            </select>
-          </div>
-
-          <p class="form-message" id="content-save-msg" aria-live="polite"></p>
-          <button type="submit" class="admin-btn-primary" id="btn-save-content">
-            Lưu thay đổi lên Supabase
-          </button>
-        </form>
-
-        <div>
-          <p class="form-label">Xem trước trực tiếp</p>
-          <div class="preview-paper">
-            <h3 id="preview-greeting">Gửi Hà Phương,</h3>
-            <div class="preview-paper__body" id="preview-body"></div>
-            <p class="preview-paper__sig" id="preview-signature">From: Thanh Hưng</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- PANEL 2: MUSIC & SUPABASE STORAGE -->
-    <section class="admin-panel" id="panel-music">
-      <form id="music-config-form" style="max-width:640px;">
-        <div class="form-row-2">
-          <div class="form-group">
-            <label class="form-label" for="inp-music-source">Nguồn nhạc</label>
-            <select id="inp-music-source" class="form-select">
-              <option value="supabase">Supabase Storage (Signed URL)</option>
-              <option value="github">GitHub Assets (assets/happy-new-year.mp3)</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="inp-music-path">Đường dẫn trong bucket new-year-media</label>
-            <input type="text" id="inp-music-path" class="form-control" placeholder="music/happy-new-year.mp3" />
-          </div>
-        </div>
-
-        <div class="form-group" style="display:flex;align-items:center;gap:0.6rem;">
-          <input type="checkbox" id="inp-music-loop" style="width:18px;height:18px;accent-color:#FF8FB8;" />
-          <label for="inp-music-loop" style="font-size:0.92rem;">Tự động lặp lại bài nhạc (LOOP_MUSIC)</label>
-        </div>
-
-        <p class="form-message" id="music-save-msg" aria-live="polite"></p>
-        <div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-bottom:1.25rem;">
-          <button type="submit" class="admin-btn-primary" id="btn-save-music">Lưu cấu hình nhạc</button>
-          <button type="button" class="admin-btn-secondary" id="btn-preview-audio">Nghe thử nhạc hiện hành</button>
-        </div>
-        <audio id="admin-audio-preview" controls style="width:100%;margin-bottom:1.5rem;"></audio>
-      </form>
-
-      <hr style="border:none;border-top:1px solid rgba(255,255,255,0.12);margin:1.25rem 0;" />
-
-      <div style="max-width:640px;">
-        <h3 style="font-size:1.1rem;color:var(--pink-pastel);margin-bottom:0.5rem;">Upload MP3 mới lên Storage (An toàn)</h3>
-        <p style="font-size:0.86rem;opacity:0.78;margin-bottom:0.85rem;">
-          File mới được lưu tách biệt trong thư mục <code>music/</code>, không tự động xóa file cũ cho đến khi bạn tự xác nhận xóa.
-        </p>
-        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">
-          <input type="file" id="inp-music-file" accept="audio/mpeg,audio/mp3,audio/*" class="form-control" style="flex:1;min-width:220px;" />
-          <button type="button" class="admin-btn-primary" id="btn-upload-music">Tải file MP3 lên Storage</button>
-        </div>
-        <p class="form-message" id="storage-status-msg" style="margin-top:0.65rem;" aria-live="polite"></p>
-      </div>
-
-      <h3 style="font-size:1.05rem;color:var(--pink-pastel);margin-top:1.5rem;">Danh sách file nhạc trong bucket <code>new-year-media</code></h3>
-      <div class="storage-list" id="storage-files-list"></div>
-    </section>
-
-    <!-- PANEL 3: GUEST REPLIES (REALTIME) -->
-    <section class="admin-panel" id="panel-replies">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
-        <div>
-          <h2 style="font-size:1.2rem;color:var(--pink-pastel);">Danh sách lời hồi đáp từ người nhận</h2>
-          <p id="realtime-note" style="font-size:0.82rem;opacity:0.75;">Đang chờ kết nối Realtime...</p>
-        </div>
-        <button type="button" class="admin-btn-secondary" id="btn-refresh-replies">Tải lại danh sách</button>
-      </div>
-
-      <div class="replies-list" id="replies-list"></div>
-    </section>
-  </main>
+<body class="scc-standalone-bg">
+  <div id="scc-admin-host"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="js/supabase-client.js"></script>
+  <script src="js/control-center.js"></script>
   <script src="js/admin.js"></script>
 </body>
 </html>

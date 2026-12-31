@@ -104,6 +104,18 @@ a {
     radial-gradient(ellipse 65% 55% at 85% 85%, rgba(201, 24, 74, 0.14), transparent 65%),
     linear-gradient(155deg, var(--bg-midnight) 0%, var(--bg-violet) 46%, var(--bg-navy) 100%);
   animation: cosmosFadeIn 0.45s var(--ease-cinematic) both;
+  transition: filter 0.8s ease, opacity 0.8s ease;
+}
+
+body.is-server-mode .cosmos-backdrop {
+  background:
+    radial-gradient(ellipse 75% 55% at 20% 20%, rgba(56, 189, 248, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 82% 80%, rgba(167, 139, 250, 0.16), transparent 62%),
+    linear-gradient(155deg, #0C0918 0%, #14112B 52%, #0F172A 100%);
+}
+
+body.is-server-mode .music-player {
+  display: none !important;
 }
 
 .nebula-layer {
@@ -854,6 +866,88 @@ a {
 .fw-cta-wrap {
   margin-top: 0.8rem;
   animation: fadeUp 0.85s var(--ease-cinematic) 1.3s both;
+}
+
+/* ==========================================================================
+   STAGE 2B: SERVER CONTROL CENTER TRANSITION (FLOW 22225555)
+   ========================================================================== */
+.server-transition-scene {
+  width: min(100%, 560px);
+  margin: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.5rem;
+}
+
+.cloud-server-hub {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.16), rgba(167, 139, 250, 0.18));
+  border: 1px solid rgba(103, 232, 249, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 42px rgba(56, 189, 248, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  animation: serverHubPulse 1.6s var(--ease-cinematic) both;
+}
+
+.cloud-server-hub svg {
+  width: 58px;
+  height: 58px;
+  stroke: #67E8F9;
+  fill: none;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.55));
+}
+
+.data-lines-track {
+  position: relative;
+  width: min(90vw, 340px);
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.data-lines-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, #38BDF8, #A78BFA, #FF8FB8, transparent);
+  animation: dataStreamSweep 1.15s ease-in-out infinite;
+}
+
+.server-transition-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 4.5vw, 2.35rem);
+  letter-spacing: 0.1em;
+  background: linear-gradient(135deg, #E0F2FE 0%, #A78BFA 55%, #FFD6E7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: fadeUp 0.7s var(--ease-cinematic) 0.2s both;
+}
+
+.server-transition-sub {
+  font-size: 0.94rem;
+  color: rgba(224, 242, 254, 0.78);
+  animation: fadeUp 0.7s var(--ease-cinematic) 0.38s both;
+}
+
+.server-control-host {
+  position: relative;
+  z-index: 15;
+  display: none;
+  min-height: 100vh;
+}
+
+.server-control-host.is-active {
+  display: block;
 }
 
 /* ==========================================================================

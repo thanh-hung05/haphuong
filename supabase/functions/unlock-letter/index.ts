@@ -1,7 +1,8 @@
 // Supabase Edge Function: unlock-letter
-// Verifies passcode server-side against Deno.env.get("SITE_PASSWORD"),
-// enforces rate limiting via public.unlock_attempts, fetches private site_content,
-// issues a short-lived HMAC-SHA256 unlockToken, and creates a Signed URL for private audio.
+// Dual Access Router (Server-side verification):
+// - SITE_PASSWORD (guest mode) -> returns private site_content + Signed URL + unlockToken
+// - ADMIN_ACCESS_CODE (admin mode) -> returns { ok: true, mode: 'admin' } to open Server Control Center
+// Enforces rate limiting via public.unlock_attempts without storing raw IPs or passwords.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -13,8 +14,8 @@ const corsHeaders = {
 
 const MAX_FAILED_ATTEMPTS = 5;
 const BLOCK_MINUTES = 5;
-const TOKEN_TTL_SECONDS = 60 * 60 * 4; // 4 hours
-const SIGNED_AUDIO_TTL_SECONDS = 60 * 60 * 2; // 2 hours
+const TOKEN_TTL_SECONDS = 60 * 60 * 4;
+const SIGNED_AUDIO_TTL_SECONDS = 60 * 60 * 2;
 
 function jsonResponse(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -75,6 +76,7 @@ Deno.serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     const sitePassword = Deno.env.get('SITE_PASSWORD');
+    const adminAccessCode = Deno.env.get('ADMIN_ACCESS_CODE');
     const tokenSecret = Deno.env.get('UNLOCK_TOKEN_SECRET');
 
     if (!supabaseUrl || !serviceRoleKey || !sitePassword || !tokenSecret) {
@@ -93,14 +95,12 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false }
     });
 
-    // Derive non-reversible identifier hash from client IP + slug (never store raw IP)
     const rawIp =
       req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
       req.headers.get('cf-connecting-ip') ||
       'unknown';
     const identifierHash = await sha256Hex(`unlock:${slug}:${rawIp}:${tokenSecret.slice(0, 8)}`);
 
-    // Clean up expired attempt windows opportunistically
     await supabaseAdmin
       .from('unlock_attempts')
       .delete()
@@ -126,7 +126,6 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Throttle rapid consecutive bursts (< 650ms)
     if (attemptRow?.last_attempt_at && now.getTime() - new Date(attemptRow.last_attempt_at).getTime() < 650) {
       return jsonResponse(
         {
@@ -138,9 +137,10 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const isValid = timingSafeEqual(password, sitePassword);
+    const isGuestMatch = timingSafeEqual(password, sitePassword);
+    const isAdminMatch = Boolean(adminAccessCode) && timingSafeEqual(password, adminAccessCode);
 
-    if (!isValid) {
+    if (!isGuestMatch && !isAdminMatch) {
       const nextFails = (attemptRow?.failed_attempts ?? 0) + 1;
       const shouldBlock = nextFails >= MAX_FAILED_ATTEMPTS;
       const blockedUntil = shouldBlock
@@ -166,18 +166,25 @@ Deno.serve(async (req: Request) => {
           remainingAttempts: shouldBlock ? 0 : Math.max(0, MAX_FAILED_ATTEMPTS - nextFails),
           error: shouldBlock
             ? `Hình như chưa đúng rồi. Tạm nghỉ ${BLOCK_MINUTES} phút trước khi thử lại nhé!`
-            : 'Hình như chưa đúng rồi, thử nhớ lại một chút nhé!'
+            : 'Mật khẩu chưa chính xác, vui lòng thử lại!'
         },
         401
       );
     }
 
-    // Clear failed attempts on success
     if (attemptRow) {
       await supabaseAdmin.from('unlock_attempts').delete().eq('identifier_hash', identifierHash);
     }
 
-    // Fetch private site_content
+    // Mode 2: Server / Admin Access navigation only (still requires Supabase Auth + site_admins)
+    if (isAdminMatch) {
+      return jsonResponse({
+        ok: true,
+        mode: 'admin'
+      });
+    }
+
+    // Mode 1: Guest / Letter Access
     const { data: content, error: contentErr } = await supabaseAdmin
       .from('site_content')
       .select(
@@ -191,10 +198,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!content.is_published) {
-      return jsonResponse({ ok: false, error: 'Tấm thiệp hiện đang được chủ sở hữu chỉnh sửa.' }, 403);
+      return jsonResponse({ ok: false, error: 'Tấm thiệp hiện đang tạm ẩn để chỉnh sửa.' }, 403);
     }
 
-    // Create Signed URL if music_source is 'supabase'
     let signedMusicUrl: string | null = null;
     if (content.music_source === 'supabase' && content.music_bucket && content.music_path) {
       const { data: signedData } = await supabaseAdmin.storage
@@ -211,6 +217,7 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse({
       ok: true,
+      mode: 'guest',
       unlockToken,
       expiresAt: exp,
       content: {

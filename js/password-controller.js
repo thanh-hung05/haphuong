@@ -1,6 +1,7 @@
 /**
- * PasswordController — Manages the passcode UI, virtual keyboard protection,
- * loading state, and server-side verification via CloudService.
+ * PasswordController — Single unified password input supporting Dual Access:
+ * - Guest / Letter Access -> Guest celebration flow
+ * - Server / Admin Access -> Server Control Center transition flow
  */
 window.PasswordController = (() => {
   'use strict';
@@ -17,7 +18,8 @@ window.PasswordController = (() => {
     eyeIconEl,
     submitBtnEl,
     lockIconEl,
-    onUnlockSuccess
+    onGuestSuccess,
+    onAdminSuccess
   }) {
     function setLoading(loading) {
       submitting = loading;
@@ -77,7 +79,7 @@ window.PasswordController = (() => {
       }
 
       setLoading(true);
-      const result = await window.CloudService.unlockLetter(password);
+      const result = await window.CloudService.unlockOrRoute(password);
 
       if (!result.ok) {
         setLoading(false);
@@ -85,14 +87,22 @@ window.PasswordController = (() => {
         return;
       }
 
-      // Server verified! Transform lock icon and trigger celebration
       inputEl.blur();
+      inputEl.value = '';
+      dotsEls.forEach((dot) => dot.classList.remove('is-filled'));
       stageEl.style.height = '';
+
+      if (result.mode === 'admin') {
+        setLoading(false);
+        onAdminSuccess(result);
+        return;
+      }
+
       formEl.classList.add('is-unlocked');
       lockIconEl.innerHTML =
         '<path fill="#FFF9FC" stroke="none" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>';
 
-      onUnlockSuccess(result);
+      onGuestSuccess(result);
     });
   }
 

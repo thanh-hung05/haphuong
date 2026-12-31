@@ -1,7 +1,8 @@
 /**
  * Main Application Orchestrator for index.html
- * Connects 5-stage cinematic flow, cloud content hydration, motion engine,
- * music controller, password controller, and reply service.
+ * Supports Dual Access Routing:
+ * 1) Guest / Letter Access -> Heart Explosion -> Fireworks -> Music -> Letter
+ * 2) Server / Admin Access -> Cloud Server Transition -> Server Control Center
  */
 (() => {
   'use strict';
@@ -15,7 +16,8 @@
     letterRevealedOnce: false,
     stageTimers: [],
     letterTimers: [],
-    transitionLock: false
+    transitionLock: false,
+    adminAssetsLoaded: false
   };
 
   const DOM = {
@@ -26,6 +28,8 @@
 
     stageEnvelope: document.getElementById('stage-envelope'),
     stagePasscode: document.getElementById('stage-passcode'),
+    stageServerTransition: document.getElementById('stage-server-transition'),
+    serverControlHost: document.getElementById('server-control-host'),
     stageHearts: document.getElementById('stage-hearts'),
     stageFireworks: document.getElementById('stage-fireworks'),
     storyMain: document.getElementById('story-main'),
@@ -77,10 +81,79 @@
     }
   }
 
-  /**
-   * Renders cloud content fetched from Supabase `unlock-letter` Edge Function.
-   * No private letter body is ever embedded in HTML before server unlock.
-   */
+  function loadStylesheetOnce(href) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`link[href="${href}"]`)) {
+        resolve();
+        return;
+      }
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      link.onload = resolve;
+      link.onerror = reject;
+      document.head.appendChild(link);
+    });
+  }
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) {
+        resolve();
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.body.appendChild(s);
+    });
+  }
+
+  async function enterServerControlCenter(adminResult) {
+    clearStageTimers();
+    STATE.transitionLock = true;
+    document.body.classList.add('is-server-mode');
+    switchOverlayStage(DOM.stagePasscode, DOM.stageServerTransition, 'server-transition');
+
+    try {
+      if (!STATE.adminAssetsLoaded) {
+        await Promise.all([
+          loadStylesheetOnce('css/admin.css'),
+          loadScriptOnce('js/control-center.js')
+        ]);
+        STATE.adminAssetsLoaded = true;
+      }
+
+      setTimeout(() => {
+        switchOverlayStage(DOM.stageServerTransition, null, 'server-control-center');
+        DOM.serverControlHost.classList.add('is-active');
+        DOM.serverControlHost.setAttribute('aria-hidden', 'false');
+        STATE.transitionLock = false;
+
+        if (window.ServerControlCenter) {
+          window.ServerControlCenter.mount(DOM.serverControlHost, {
+            initialSetupMode: Boolean(adminResult?.setupMode),
+            onExitToEnvelope: () => {
+              DOM.serverControlHost.classList.remove('is-active');
+              DOM.serverControlHost.setAttribute('aria-hidden', 'true');
+              DOM.serverControlHost.innerHTML = '';
+              document.body.classList.remove('is-server-mode');
+              DOM.stageEnvelope.classList.add('is-active');
+              DOM.stageEnvelope.setAttribute('aria-hidden', 'false');
+              document.getElementById('envelope-stage').classList.remove('is-opening');
+              STATE.currentStage = 'envelope';
+            }
+          });
+        }
+      }, prefersReducedMotion ? 200 : 1450);
+    } catch {
+      document.getElementById('server-transition-sub').textContent =
+        'Không thể tải module quản trị. Vui lòng thử mở trực tiếp trang admin.html.';
+      STATE.transitionLock = false;
+    }
+  }
+
   function hydrateUnlockedContent(content) {
     if (!content) return;
     const recipient = content.recipient_name || 'Hà Phương';
@@ -236,7 +309,7 @@
     eyeIconEl: document.getElementById('eye-icon'),
     submitBtnEl: document.getElementById('btn-unlock'),
     lockIconEl: document.getElementById('lock-icon-svg'),
-    onUnlockSuccess: (result) => {
+    onGuestSuccess: (result) => {
       hydrateUnlockedContent(result.content);
       window.MusicController.playFromUnlock(result.musicConfig);
 
@@ -260,6 +333,9 @@
           enterMainStory();
         }
       }, 8700));
+    },
+    onAdminSuccess: (result) => {
+      enterServerControlCenter(result);
     }
   });
 
