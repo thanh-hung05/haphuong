@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#160D24" />
+  <title>HAPPY NEW YEAR 2027 — A Secret Letter For Hà Phương</title>
+  <meta name="description" content="Một vũ trụ nhỏ được tạo nên chỉ để gửi đến Hà Phương nhân dịp năm mới 2027." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Dancing+Script:wght@600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+
+  <!-- SVG Gradients -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <linearGradient id="heartGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFD6E7" />
+        <stop offset="45%" stop-color="#FF6B9D" />
+        <stop offset="100%" stop-color="#C9184A" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <!-- Multi-layer Cosmic Background -->
+  <div class="cosmos-backdrop" aria-hidden="true"></div>
+  <div class="nebula-layer" id="nebula-layer" aria-hidden="true">
+    <div class="nebula-orb nebula-orb--1"></div>
+    <div class="nebula-orb nebula-orb--2"></div>
+    <div class="nebula-orb nebula-orb--3"></div>
+  </div>
+  <canvas id="universe-canvas" aria-hidden="true"></canvas>
+  <div class="cursor-aura" id="cursor-aura" aria-hidden="true"></div>
+  <div class="light-flash" id="light-flash" aria-hidden="true"></div>
+
+  <!-- ========================================================================
+       STAGE 1: SECRET 3D ENVELOPE
+       ======================================================================== -->
+  <section id="stage-envelope" class="stage-overlay is-active" aria-label="Tấm thiệp bí mật" aria-hidden="false">
+    <div class="envelope-scene" id="envelope-scene">
+      <div class="envelope-header">
+        <span class="eyebrow">A Special Letter For You</span>
+        <p class="envelope-subtitle">“Có một điều bí mật muốn gửi đến bạn...”</p>
+      </div>
+
+      <div class="envelope-stage" id="envelope-stage" role="button" tabindex="0" aria-label="Nhấn để mở tấm thiệp">
+        <div class="envelope-aura" aria-hidden="true"></div>
+        <div class="envelope-3d">
+          <div class="envelope-back"></div>
+          <div class="envelope-letter">
+            <span class="envelope-letter__tag">Gửi Hà Phương</span>
+            <span class="envelope-letter__mini">New Year 2027</span>
+          </div>
+          <div class="envelope-front-left"></div>
+          <div class="envelope-front-right"></div>
+          <div class="envelope-front-bottom"></div>
+          <div class="envelope-seam"></div>
+          <div class="envelope-shine"></div>
+          <div class="envelope-flap">
+            <div class="envelope-flap__shape"></div>
+          </div>
+          <div class="heart-seal" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-primary" id="btn-open-envelope">
+        <span>MỞ TẤM THIỆP 💌</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       STAGE 2: PASSCODE UNLOCK (SERVER VERIFIED VIA EDGE FUNCTION)
+       ======================================================================== -->
+  <section id="stage-passcode" class="stage-overlay" aria-label="Mở khóa món quà" aria-hidden="true">
+    <form class="passcode-card" id="passcode-form" autocomplete="off">
+      <div class="lock-badge" aria-hidden="true">
+        <svg id="lock-icon-svg" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </div>
+
+      <span class="eyebrow">A Little Secret...</span>
+      <h1 class="passcode-title">Chiếc Khóa Nhỏ</h1>
+      <p class="passcode-desc">Để mở món quà này, bạn cần biết một điều nho nhỏ.</p>
+
+      <div class="passcode-hint">
+        <span>✨ Gợi ý: <strong>sinh nhật của Hà Phương</strong></span>
+      </div>
+
+      <div class="passcode-dots" id="passcode-dots" aria-hidden="true">
+        <span class="passcode-dot"></span>
+        <span class="passcode-dot"></span>
+        <span class="passcode-dot"></span>
+        <span class="passcode-dot"></span>
+        <span class="passcode-dot"></span>
+        <span class="passcode-dot"></span>
+        <span class="passcode-dot"></span>
+        <span class="passcode-dot"></span>
+      </div>
+
+      <div class="passcode-input-wrap">
+        <input
+          type="password"
+          id="passcode-input"
+          class="passcode-input"
+          maxlength="8"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Nhập 8 chữ số..."
+          aria-label="Nhập mật khẩu 8 ký tự"
+          required
+        />
+        <button
+          type="button"
+          class="toggle-visibility-btn"
+          id="btn-toggle-pass"
+          aria-label="Hiện hoặc ẩn mật khẩu"
+          aria-pressed="false"
+          title="Hiện / Ẩn mật khẩu"
+        >
+          <svg id="eye-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+
+      <p class="passcode-error" id="passcode-error" role="alert" aria-live="polite"></p>
+
+      <button type="submit" class="btn-primary" style="width: 100%;" id="btn-unlock">
+        <span>MỞ KHÓA ❤️</span>
+      </button>
+    </form>
+  </section>
+
+  <!-- ========================================================================
+       STAGE 3: HEART EXPLOSION
+       ======================================================================== -->
+  <section id="stage-hearts" class="stage-overlay" aria-label="Hiệu ứng mở khóa" aria-hidden="true">
+    <div class="heart-celebration">
+      <div class="center-glow-heart" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      </div>
+      <p class="heart-celebration__text">Đã mở khóa vũ trụ nhỏ dành riêng cho bạn...</p>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       STAGE 4: FIREWORKS 2026 -> 2027
+       ======================================================================== -->
+  <section id="stage-fireworks" class="stage-overlay" aria-label="Chào đón năm mới 2027" aria-hidden="true">
+    <div class="firework-showcase">
+      <span class="eyebrow">One Special Wish</span>
+      <h2 class="fw-title" id="fw-title">HAPPY NEW YEAR</h2>
+      <div class="fw-years" aria-label="2026 chuyển sang 2027">
+        <span class="fw-year-old">2026</span>
+        <span class="fw-arrow" aria-hidden="true">→</span>
+        <span class="fw-year-new-wrap"><span class="fw-year-new">2027</span></span>
+      </div>
+      <p class="fw-greeting" id="fw-greeting">Chào năm mới nhé, Hà Phương! ❤️</p>
+      <p class="fw-subline">Một năm mới, một khởi đầu mới và một lời chúc đặc biệt dành cho bạn.</p>
+      <div class="fw-cta-wrap">
+        <button type="button" class="btn-primary" id="btn-enter-story">
+          <span>Đọc lời chúc ✨</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       STAGE 5: MAIN STORY EXPERIENCE (POPULATED AFTER SERVER UNLOCK)
+       ======================================================================== -->
+  <main id="story-main" class="story-main">
+    <section class="story-section hero-chapter" id="top">
+      <div class="hero-date-pill">
+        <span id="hero-date-text">01 JANUARY 2027</span>
+        <span aria-hidden="true">•</span>
+        <span>A NEW CHAPTER BEGINS...</span>
+      </div>
+
+      <h1 class="hero-main-title">A NEW YEAR, A NEW STORY</h1>
+      <p class="hero-recipient" id="hero-recipient-line"></p>
+      <p class="hero-lead" id="hero-lead"></p>
+
+      <div class="hero-actions">
+        <a href="#letter-section" class="btn-primary">
+          <span>Đọc lá thư năm mới 💌</span>
+        </a>
+        <button type="button" class="btn-secondary" id="btn-replay-fireworks">
+          <span>Ngắm pháo hoa 🎆</span>
+        </button>
+      </div>
+
+      <div class="scroll-cue" aria-hidden="true">
+        <span>Cuộn nhẹ xuống dưới</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </div>
+    </section>
+
+    <section class="story-section" id="letter-section">
+      <div class="section-heading reveal-on-scroll">
+        <span class="eyebrow">A Little Wish For You</span>
+        <h2>Gửi đến một người đặc biệt ❤️</h2>
+        <div class="star-divider" aria-hidden="true">
+          <span class="line"></span>
+          <span>✦</span>
+          <span class="line"></span>
+        </div>
+      </div>
+
+      <div class="letter-card-wrap reveal-on-scroll">
+        <div class="letter-aura" aria-hidden="true"></div>
+        <article class="letter-paper" aria-label="Tấm thiệp chúc mừng năm mới">
+          <svg class="corner-ornament corner-ornament--tl" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+            <path d="M8 58C8 30 30 8 58 8" stroke="#D4A863" stroke-width="1.2" />
+            <path d="M16 40C16 26 26 16 40 16" stroke="#FF8FB8" stroke-width="1" stroke-dasharray="3 3" />
+            <circle cx="18" cy="18" r="3.5" fill="#FF8FB8" opacity="0.6" />
+            <circle cx="32" cy="11" r="2" fill="#D4A863" opacity="0.7" />
+            <circle cx="11" cy="32" r="2" fill="#D4A863" opacity="0.7" />
+          </svg>
+          <svg class="corner-ornament corner-ornament--tr" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+            <path d="M8 58C8 30 30 8 58 8" stroke="#D4A863" stroke-width="1.2" />
+            <path d="M16 40C16 26 26 16 40 16" stroke="#FF8FB8" stroke-width="1" stroke-dasharray="3 3" />
+            <circle cx="18" cy="18" r="3.5" fill="#FF8FB8" opacity="0.6" />
+          </svg>
+          <svg class="corner-ornament corner-ornament--bl" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+            <path d="M8 58C8 30 30 8 58 8" stroke="#D4A863" stroke-width="1.2" />
+            <circle cx="18" cy="18" r="3.5" fill="#FF8FB8" opacity="0.6" />
+          </svg>
+          <svg class="corner-ornament corner-ornament--br" viewBox="0 0 80 80" fill="none" aria-hidden="true">
+            <path d="M8 58C8 30 30 8 58 8" stroke="#D4A863" stroke-width="1.2" />
+            <circle cx="18" cy="18" r="3.5" fill="#FF8FB8" opacity="0.6" />
+          </svg>
+
+          <div class="letter-meta-top">
+            <span>01 January 2027</span>
+            <span>✦ Happy New Year ✦</span>
+          </div>
+
+          <h3 class="letter-salutation" id="letter-salutation"></h3>
+
+          <div class="letter-lines" id="letter-lines"></div>
+
+          <div class="letter-signature-row">
+            <div>
+              <p style="font-size:0.84rem;color:#8E4A6B;margin-bottom:0.15rem;">Với tất cả sự chân thành,</p>
+              <p class="letter-signature" id="letter-signature"></p>
+            </div>
+            <div class="letter-controls">
+              <button type="button" class="btn-letter-mini" id="btn-replay-letter">Viết lại từng dòng ✨</button>
+              <button type="button" class="btn-letter-mini" id="btn-show-all-letter">Hiện tất cả</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="story-section" id="wishes-section">
+      <div class="section-heading reveal-on-scroll">
+        <span class="eyebrow">Five Little Wishes For 2027</span>
+        <h2>Những điều mình mong cho bạn</h2>
+        <p>Năm hạt sáng nhỏ gửi vào năm mới 2027 của riêng Hà Phương.</p>
+      </div>
+
+      <div class="wishes-grid" id="wishes-grid">
+        <article class="wish-card reveal-on-scroll" style="transition-delay: 0.04s;">
+          <div class="wish-card__icon" aria-hidden="true">🌸</div>
+          <h3 class="wish-card__title">Happiness</h3>
+          <p class="wish-card__desc">Luôn vui vẻ và hạnh phúc, mỗi ngày đều có những lý do dịu dàng để mỉm cười.</p>
+        </article>
+
+        <article class="wish-card reveal-on-scroll" style="transition-delay: 0.12s;">
+          <div class="wish-card__icon" aria-hidden="true">✨</div>
+          <h3 class="wish-card__title">Success</h3>
+          <p class="wish-card__desc">Mọi dự định bạn ấp ủ đều thuận lợi, học tập và cuộc sống đều rực rỡ kết quả đẹp.</p>
+        </article>
+
+        <article class="wish-card reveal-on-scroll" style="transition-delay: 0.2s;">
+          <div class="wish-card__icon" aria-hidden="true">💗</div>
+          <h3 class="wish-card__title">Love</h3>
+          <p class="wish-card__desc">Luôn nhận được sự quan tâm chân thành, luôn được yêu thương và trân trọng.</p>
+        </article>
+
+        <article class="wish-card reveal-on-scroll" style="transition-delay: 0.28s;">
+          <div class="wish-card__icon" aria-hidden="true">🌙</div>
+          <h3 class="wish-card__title">Peace</h3>
+          <p class="wish-card__desc">Bình an trong từng khoảnh khắc, mọi muộn phiền hay khó khăn đều nhẹ nhàng qua đi.</p>
+        </article>
+
+        <article class="wish-card reveal-on-scroll" style="transition-delay: 0.36s;">
+          <div class="wish-card__icon" aria-hidden="true">🎀</div>
+          <h3 class="wish-card__title">Memories</h3>
+          <p class="wish-card__desc">Có thật nhiều kỷ niệm đẹp trong năm 2027 — và biết đâu có những khoảnh khắc của hai đứa.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="story-section gift-section" id="gift-section">
+      <div class="section-heading reveal-on-scroll">
+        <span class="eyebrow">A Secret Box</span>
+        <h2>Một lời nhắn nhỏ</h2>
+      </div>
+
+      <div class="gift-container reveal-on-scroll">
+        <p style="color: rgba(255,249,252,0.84); font-size: clamp(0.92rem, 2.4vw, 0.98rem);">
+          Nhấn vào hộp quà phát sáng bên dưới để mở điều mình muốn giữ đến cuối cùng nhé ✨
+        </p>
+
+        <button type="button" class="gift-box-btn" id="btn-gift-box" aria-expanded="false" aria-label="Mở hộp quà bí mật">
+          <span class="gift-box-aura" aria-hidden="true"></span>
+          <span class="gift-3d">
+            <span class="gift-lid">
+              <span class="gift-bow"></span>
+            </span>
+            <span class="gift-base">
+              <span class="gift-ribbon-v"></span>
+            </span>
+          </span>
+        </button>
+
+        <p id="gift-tap-hint" style="font-size:0.86rem;color:var(--champagne);">Chạm để mở quà 🎁</p>
+
+        <div class="gift-secret-note" id="gift-secret-note" aria-hidden="true">
+          <div class="gift-secret-note__inner-wrap">
+            <div class="gift-note-inner">
+              <h3 id="secret-note-title"></h3>
+              <p id="secret-note-body"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="story-section finale-section" id="finale-section">
+      <div class="reveal-on-scroll">
+        <span class="eyebrow">01.01.2027 • One Special Wish</span>
+        <h2 class="finale-title" style="margin-top:0.5rem;">THANK YOU FOR BEING YOU</h2>
+        <p class="finale-sub">Chúc bạn một năm 2027 thật tuyệt vời!</p>
+        <p class="finale-from" id="finale-from"></p>
+
+        <div class="finale-actions">
+          <button type="button" class="btn-secondary" id="btn-reread">
+            <span>Đọc lại lời chúc ✨</span>
+          </button>
+          <button type="button" class="btn-secondary" id="btn-finale-fireworks">
+            <span>Bắn thêm pháo hoa 🎆</span>
+          </button>
+          <button type="button" class="btn-primary" id="btn-open-reply">
+            <span>GỬI LỜI HỒI ĐÁP 💌</span>
+          </button>
+        </div>
+
+        <p class="footer-note">
+          Crafted with stardust &amp; sincerity • Happy New Year 2027
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Glassmorphism Music Player -->
+  <aside class="music-player" id="music-player" aria-label="Trình phát nhạc nền Happy New Year">
+    <div class="music-player__top">
+      <button type="button" class="music-play-btn" id="btn-music-toggle" aria-label="Phát hoặc tạm dừng nhạc">
+        <svg id="icon-play" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+        <svg id="icon-pause" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="display:none;" aria-hidden="true">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+        </svg>
+      </button>
+
+      <div class="music-meta">
+        <div class="music-title-line">
+          <span class="music-note-icon" aria-hidden="true">♪</span>
+          <span class="music-title">HAPPY NEW YEAR</span>
+        </div>
+        <div class="music-state-text" id="music-state-text">Sẵn sàng phát sau khi mở khóa</div>
+      </div>
+
+      <button type="button" class="music-collapse-btn" id="btn-music-collapse" aria-label="Thu gọn hoặc mở rộng trình phát nhạc" aria-expanded="true" title="Thu gọn / Mở rộng">
+        <span id="collapse-symbol">–</span>
+      </button>
+    </div>
+
+    <div class="music-player__controls" id="music-controls-body">
+      <div class="music-progress-row">
+        <span id="music-current-time">0:00</span>
+        <input
+          type="range"
+          id="music-progress"
+          class="music-progress-range"
+          min="0"
+          max="100"
+          value="0"
+          step="0.1"
+          aria-label="Tiến trình bài nhạc"
+        />
+        <span id="music-duration">0:00</span>
+      </div>
+
+      <div class="music-volume-row">
+        <button type="button" class="music-mute-btn" id="btn-music-mute" aria-label="Tắt hoặc bật tiếng" title="Tắt / Bật tiếng">
+          <span id="mute-icon">🔊</span>
+        </button>
+        <input
+          type="range"
+          id="volume-slider"
+          class="music-volume-range"
+          min="0"
+          max="1"
+          step="0.02"
+          value="0.55"
+          aria-label="Âm lượng nhạc nền"
+        />
+      </div>
+    </div>
+
+    <button type="button" class="music-retry-btn" id="btn-music-retry">
+      <span>▶ PHÁT NHẠC</span>
+    </button>
+  </aside>
+
+  <!-- Floating Left Quick Tools -->
+  <div class="floating-left-tools" id="floating-left-tools">
+    <button type="button" class="fab-circle" id="btn-float-heart" title="Thả tim & pháo hoa nhỏ" aria-label="Thả tim và pháo hoa nhỏ">
+      💗
+    </button>
+    <button type="button" class="fab-circle scroll-top-btn" id="btn-scroll-top" title="Quay lại đầu trang" aria-label="Quay lại đầu trang">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 15l-6-6-6 6" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Reply Modal -->
+  <div class="modal-backdrop" id="reply-modal" role="dialog" aria-modal="true" aria-labelledby="reply-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="reply-modal-title">Gửi lời hồi đáp 💌</h3>
+        <button type="button" class="modal-close" id="btn-close-modal" aria-label="Đóng hộp thoại">✕</button>
+      </div>
+      <p class="modal-desc">Viết vài dòng nhắn nhủ cho <strong id="reply-sender-name">Thanh Hưng</strong> nhân dịp năm mới 2027 nhé:</p>
+
+      <label class="reply-field-label" for="reply-name-input">Tên hiển thị (tùy chọn, tối đa 40 ký tự)</label>
+      <input
+        type="text"
+        id="reply-name-input"
+        class="reply-name-input"
+        maxlength="40"
+        placeholder="Hà Phương (tùy chọn)"
+      />
+
+      <label class="reply-field-label" for="reply-textarea">Lời hồi đáp của bạn</label>
+      <textarea
+        id="reply-textarea"
+        class="reply-textarea"
+        maxlength="1000"
+        placeholder="Nhập lời nhắn của bạn tại đây..."
+      ></textarea>
+      <div class="reply-char-count" id="reply-char-count">0/1000</div>
+
+      <p class="reply-feedback" id="reply-feedback" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btn-copy-reply">Sao chép lời nhắn</button>
+        <button type="button" class="btn-primary" id="btn-share-reply">Gửi hồi đáp 💌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Single Shared HTMLAudioElement -->
+  <audio id="bg-audio" preload="metadata"></audio>
+
+  <!-- Supabase SDK + Modular Scripts -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="js/supabase-client.js"></script>
+  <script src="js/animation-engine.js"></script>
+  <script src="js/music-controller.js"></script>
+  <script src="js/cloud-service.js"></script>
+  <script src="js/password-controller.js"></script>
+  <script src="js/reply-service.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
