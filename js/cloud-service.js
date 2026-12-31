@@ -74,8 +74,7 @@ window.CloudService = (() => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: ep.key,
-          Authorization: `Bearer ${ep.key}`
+          apikey: ep.key
         },
         body: JSON.stringify({
           password,
@@ -137,8 +136,7 @@ window.CloudService = (() => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          apikey: ep.key,
-          Authorization: `Bearer ${ep.key}`
+          apikey: ep.key
         },
         body: JSON.stringify({
           unlockToken,

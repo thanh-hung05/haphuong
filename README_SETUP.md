@@ -130,7 +130,7 @@ Tài liệu này hướng dẫn từng bước từ đầu dành cho dự án **
   ```js
   window.APP_CONFIG = {
     SUPABASE_URL: 'https://xxxxxxxxxxxx.supabase.co',
-    SUPABASE_PUBLISHABLE_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_...',
     SITE_SLUG: 'happy-new-year-2027',
     MUSIC_SOURCE: 'supabase',
     FALLBACK_AUDIO_SRC: 'assets/happy-new-year.mp3',

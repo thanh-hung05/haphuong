@@ -581,24 +581,24 @@ window.ServerControlCenter = (() => {
     const cleanKey = keyCheck.value;
     const rows = [];
 
-    // 1. Supabase REST API reachability
+    // 1. Kiểm tra Supabase API bằng Auth Health endpoint (Publishable Key qua header apikey)
     let apiOk = false;
     let apiDetail = '';
     try {
-      const res = await fetch(`${cleanUrl}/rest/v1/`, {
+      const res = await fetch(`${cleanUrl}/auth/v1/health`, {
         method: 'GET',
-        headers: { apikey: cleanKey, Authorization: `Bearer ${cleanKey}` }
+        headers: { apikey: cleanKey }
       });
-      if (res.status === 401 || res.status === 403) {
-        apiDetail = `HTTP ${res.status}: Publishable Key không hợp lệ hoặc bị từ chối.`;
-      } else if (res.ok || res.status === 404) {
+      if (res.ok) {
         apiOk = true;
         apiDetail = `HTTP ${res.status}: Supabase API phản hồi bình thường.`;
+      } else if (res.status === 401 || res.status === 403) {
+        apiDetail = `HTTP ${res.status}: Publishable Key không hợp lệ hoặc bị từ chối.`;
       } else {
-        apiDetail = `HTTP ${res.status}: Không thể xác nhận Supabase API.`;
+        apiDetail = `HTTP ${res.status}: Supabase API từ chối yêu cầu.`;
       }
     } catch {
-      apiDetail = 'Lỗi mạng hoặc sai Project URL (không kết nối được máy chủ).';
+      apiDetail = 'Lỗi mạng hoặc sai Project URL.';
     }
     rows.push({ name: 'Supabase API', ok: apiOk, status: apiOk ? 'connected' : 'error', detail: apiDetail });
 
@@ -631,12 +631,22 @@ window.ServerControlCenter = (() => {
     }
     rows.push({ name: 'Database', ok: dbOk, status: dbOk ? 'connected' : 'error', detail: dbDetail });
 
-    // 3. Storage bucket new-year-media
+    // 3. Storage bucket new-year-media + quyền truy cập
     let storageOk = false;
     let storageDetail = '';
     if (bucketReadyFromRpc) {
-      storageOk = true;
-      storageDetail = 'Bucket private new-year-media đã sẵn sàng.';
+      if (state.isAdmin && state.supabase) {
+        const { error: listErr } = await state.supabase.storage.from(BUCKET).list('music', { limit: 1 });
+        if (!listErr) {
+          storageOk = true;
+          storageDetail = 'Bucket private new-year-media sẵn sàng (quyền Admin đã xác minh).';
+        } else {
+          storageDetail = `Bucket tồn tại nhưng lỗi truy cập Storage (${listErr.message}).`;
+        }
+      } else {
+        storageOk = true;
+        storageDetail = 'Bucket private new-year-media sẵn sàng (đăng nhập Admin để quản lý file).';
+      }
     } else if (apiOk) {
       storageDetail = dbOk
         ? 'Chưa thấy bucket new-year-media trong Supabase Storage.'
@@ -646,14 +656,14 @@ window.ServerControlCenter = (() => {
     }
     rows.push({ name: 'Storage', ok: storageOk, status: storageOk ? 'connected' : 'error', detail: storageDetail });
 
-    // 4. Edge Functions (server-health)
+    // 4. Edge Functions (server-health — chỉ gửi apikey Publishable Key, không gửi Bearer)
     let fnOk = false;
     let fnDetail = '';
     if (apiOk) {
       try {
         const res = await fetch(`${cleanUrl}/functions/v1/server-health`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', apikey: cleanKey, Authorization: `Bearer ${cleanKey}` }
+          headers: { 'Content-Type': 'application/json', apikey: cleanKey }
         });
         const fnData = await res.json().catch(() => null);
         if (res.ok && fnData?.ok) {
